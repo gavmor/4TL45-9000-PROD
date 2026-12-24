@@ -36,7 +36,7 @@ COPY .github ./.github
 COPY .githooks ./.githooks
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json eslint.config.mjs .prettierrc \
      .gitignore .gitattributes .dockerignore .env.example Dockerfile docker-compose.yml docker-compose.release.yml \
-     litestream.yml LICENSE README.md CHANGELOG.md ./
+     litestream.yml LICENSE README.md CHANGELOG.md SECURITY.md ./
 RUN if [ -f .git/index ]; then apk add --no-cache git && mkdir -p .git/objects .git/refs       && git ls-files --others -z | xargs -0 -r rm -f -- && find . -type d -empty -delete; fi;     rm -rf .git && tar -czf /source.tar.gz -C /src .
 
 FROM node:24-alpine AS runtime

@@ -119,7 +119,7 @@ character knows it, comms and the log. What the Warden sends takes the screen.
 
 ## State of the project
 
-Version **0.11.0** (2026-12-24): fixes from an external audit and a review of the code, map imports that land whole or not at all, and a faster load. Before it, **0.10.0** (2026-11-22): the testing phase's first release, everything tried at Andrés' table since **0.9.0** (2026-10-23, **v1**, Gate 5): puzzles, mail, crew sight, the skill tree on every screen, maps to share, the image as a first-class way in. Every milestone is complete.
+Version **0.11.1** (2026-12-24): a security policy (`SECURITY.md`). Before it, **0.11.0** (2026-12-24): fixes from an external audit and a review of the code, map imports that land whole or not at all, and a faster load. Before it, **0.10.0** (2026-11-22): the testing phase's first release, everything tried at Andrés' table since **0.9.0** (2026-10-23, **v1**, Gate 5): puzzles, mail, crew sight, the skill tree on every screen, maps to share, the image as a first-class way in. Every milestone is complete.
 
 **v1 complete** (2026-10-23): every milestone of the PRD's plan (§12.1) is done and its gate approved. How it was weighted:
 

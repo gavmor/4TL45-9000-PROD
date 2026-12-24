@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-24
+
+### Added
+
+- `SECURITY.md`: how to report a vulnerability privately (the repository's Security tab), what counts as one here (fog of war, the safety tools' anonymity, access, the private pack, the server's limits), and that only the latest release gets fixes. The image's source archive carries it (Dockerfile).
+
 ## [0.11.0] - 2026-12-24
 
 Andrés' fix patch (2026-12-24), checked against the external audit's findings (A03, A04, A05, A10, A13), with two corrections: the puzzle outcome fold and the audio comment. Then the audit's other findings, one batch per commit.
