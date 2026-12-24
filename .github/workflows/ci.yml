@@ -1,0 +1,68 @@
+name: ci
+
+on:
+  push: { branches: [main] }
+  pull_request:
+  # release.yml runs these same checks on the tagged commit before it publishes anything.
+  workflow_call:
+
+# The runner image is pinned, so a new Ubuntu arrives as a change here, never by surprise.
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm i18n:check
+      - run: pnpm pack:guard
+      - run: pnpm flow:check
+      - run: pnpm test
+      - run: pnpm build
+      # NFR-03: 10 rooms × 6 clients, p95 under 500 ms, against the built server.
+      - run: pnpm load
+      - run: PLAYWRIGHT_BROWSERS_PATH=0 pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-results, path: test-results/e2e, if-no-files-found: ignore }
+
+  # The artifact itself: the image must boot with no node_modules and serve the client and the API.
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # A stray file in a project folder: the smoke's comparison with git fails if the archive carries it.
+      - run: echo "a host's note" > apps/server/stray-note.txt
+      - run: docker build -t 4tl45-9000:ci .
+      - run: docker run -d --name terminal -p 8080:8080 4tl45-9000:ci
+      - name: smoke
+        run: |
+          for i in $(seq 1 30); do curl -fs localhost:8080/healthz && break; sleep 1; done
+          curl -fs localhost:8080/healthz | grep -q "SYSTEMS ONLINE"
+          curl -fs localhost:8080/ | grep -q "<title>4TL45-9000</title>"
+          curl -fs localhost:8080/warden | grep -q "<title>4TL45-9000</title>"
+          curl -fs localhost:8080/api/content | grep -q '"id":"generic"'
+          test "$(curl -fs localhost:8080/api/news | head -c 1)" = "["
+          curl -fs localhost:8080/api/privacy | grep -q '"telemetry":false'
+          curl -fs localhost:8080/api/privacy | grep -q '"source":true'
+          # PRD #85: the public pack carries the skill tree.
+          curl -fs localhost:8080/api/content | grep -q '"military-training"'
+          curl -fs localhost:8080/source.tar.gz | tar -tz | grep -q '^./LICENSE$'
+          # The archive is the tracked source: nothing a checkout doesn't have, and no project file left out.
+          curl -fs localhost:8080/source.tar.gz | tar -tz | grep -v '/$' | sed 's|^\./||' | sort > /tmp/archive.txt
+          git ls-files | grep -vE '^docs/' > /tmp/tracked.txt
+          git ls-files docs/assets >> /tmp/tracked.txt
+          sort -o /tmp/tracked.txt /tmp/tracked.txt
+          diff /tmp/tracked.txt /tmp/archive.txt
+          test "$(curl -fs localhost:8080/source.tar.gz | tar -tz | grep -cE '^\./(private|\.env|\.review|data)(/|$)')" = "0"
+          curl -fs "localhost:8080/socket.io/?EIO=4&transport=polling" | grep -q '"sid"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/nowhere)" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/assets/missing.js)" = "404"
+      - if: failure()
+        run: docker logs terminal

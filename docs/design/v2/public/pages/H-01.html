@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-page="H-01" data-state="first-visit" data-states="first-visit returning signed-in no-news unreachable prefilled-code bad-code" data-contrast="normal" data-fx="full" data-text="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H-01 · Home · 4TL45-9000</title>
+<link rel="stylesheet" href="../styles/review-fonts.css"><!-- REVIEW ONLY: remove when fonts are self-hosted -->
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/components.css">
+<script src="../demo/demo.js" defer></script><!-- DEMO ONLY: state switcher -->
+</head>
+<body>
+<a class="skip-link" href="#main" data-es="Saltar al contenido">Skip to content</a>
+<div class="sysline" role="status" aria-label="System status">
+  <span class="sysline__item"><span data-es="SIS">SYS</span> ▸ <span class="sysline__value sysline__value--nominal" data-field="sys.status" data-when-not="unreachable"><span data-es="NOMINAL">NOMINAL</span></span><span class="sysline__value sysline__value--warning" data-when="unreachable" hidden><span data-es="DEGRADADO">DEGRADED</span></span></span>
+  <span class="sysline__item"><span data-es="ENLACE">RELAY</span> ▸ <span class="sysline__value sysline__value--nominal" data-when-not="unreachable"><i class="status-dot status-dot--pulse"></i> <span data-es="EN LÍNEA">ONLINE</span></span><span class="sysline__value sysline__value--offline" data-when="unreachable" hidden><i class="status-dot"></i> <span data-es="SIN RESPUESTA">UNREACHABLE</span></span></span>
+  <span class="sysline__item">BUILD ▸ <span class="sysline__value" data-field="app.version">0.9.2</span></span>
+  <span class="sysline__item sysline__item--end"><span data-es="TELEMETRÍA">TELEMETRY</span> ▸ <span class="sysline__value sysline__value--offline" data-field="instance.telemetry"><span data-es="DESACTIVADA">OFF</span></span></span>
+</div>
+<header class="site-header">
+  <a class="site-header__brand" href="H-01.html" data-action="go-home" aria-label="4TL45-9000, home">4TL45-9000</a>
+  
+  <div class="site-header__actions">
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button class="lang-switch__opt" type="button" aria-pressed="true" data-action="set-lang" data-lang="en">EN</button><button class="lang-switch__opt" type="button" aria-pressed="false" data-action="set-lang" data-lang="es">ES</button>
+    </div>
+    <a class="btn btn--ghost" href="H-04.html" data-action="sign-in" data-when-not="signed-in" data-es="INICIAR SESIÓN">SIGN IN</a>
+    <span class="site-header__user" data-when="signed-in" hidden><span data-es="WARDEN">WARDEN</span> <strong data-field="warden.name">M. HALE</strong></span>
+    <button class="btn btn--ghost" type="button" data-action="sign-out" data-when="signed-in" hidden data-es="CERRAR SESIÓN">SIGN OUT</button>
+    <a class="btn btn--secondary" href="#" data-action="open-warden-console" data-es="CONSOLA DEL WARDEN">WARDEN CONSOLE</a>
+  </div>
+</header>
+
+<div class="banner banner--offline" role="alert" data-when="unreachable" hidden>
+  <svg class="icon" data-icon="com.disconnected" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><rect x="8" y="2" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="9" y="3" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="5" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="5" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="6" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="0" y="7" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="7" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="0" y="8" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="8" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="9" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="10" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="10" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="12" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="8" y="13" width="1" height="1" fill="var(--px-3, #33ff33)"></rect></svg>
+  <span class="banner__title" data-es="SIN CONTACTO CON EL SERVIDOR">SERVER UNREACHABLE</span>
+  <span class="banner__text" data-es="No podemos contactar con el servidor de la nave. Unirse está en pausa; reintentamos en 00:12.">We can't reach the ship server. Joining is paused; retrying in <span data-field="relay.retryIn">00:12</span>.</span>
+  <button class="btn btn--sm btn--secondary" type="button" data-action="retry-connection" data-es="REINTENTAR">RETRY NOW</button>
+</div>
+<main id="main">
+  <div class="page">
+    <section class="join" aria-labelledby="tagline">
+      <form class="join__form" action="/join" method="get" data-action="join" novalidate>
+        <fieldset class="code-input" data-when="first-visit returning signed-in no-news">
+          <legend class="code-input__legend" data-es="INTRODUCE EL CÓDIGO DE ACCESO">ENTER ACCESS CODE</legend>
+          <div class="code-input__cells"><span class="code-input__slot frame code-input__slot--next"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 1 of 6" value="" data-field="join.code.0"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 2 of 6" value="" data-field="join.code.1"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 3 of 6" value="" data-field="join.code.2"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 4 of 6" value="" data-field="join.code.3"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 5 of 6" value="" data-field="join.code.4"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 6 of 6" value="" data-field="join.code.5"></span></div>
+        </fieldset>
+        <fieldset class="code-input" data-when="prefilled-code" hidden>
+          <legend class="code-input__legend" data-es="INTRODUCE EL CÓDIGO DE ACCESO">ENTER ACCESS CODE</legend>
+          <div class="code-input__cells"><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 1 of 6" value="R" data-field="join.code.0"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 2 of 6" value="7" data-field="join.code.1"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 3 of 6" value="K" data-field="join.code.2"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 4 of 6" value="Q" data-field="join.code.3"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 5 of 6" value="2" data-field="join.code.4"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 6 of 6" value="M" data-field="join.code.5"></span></div>
+        </fieldset>
+        <fieldset class="code-input code-input--error" data-when="bad-code" hidden>
+          <legend class="code-input__legend" data-es="INTRODUCE EL CÓDIGO DE ACCESO">ENTER ACCESS CODE</legend>
+          <div class="code-input__cells"><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 1 of 6" value="X" data-field="join.code.0" aria-invalid="true" aria-describedby="code-error"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 2 of 6" value="4" data-field="join.code.1" aria-invalid="true" aria-describedby="code-error"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 3 of 6" value="R" data-field="join.code.2" aria-invalid="true" aria-describedby="code-error"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 4 of 6" value="9" data-field="join.code.3" aria-invalid="true" aria-describedby="code-error"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 5 of 6" value="T" data-field="join.code.4" aria-invalid="true" aria-describedby="code-error"></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 6 of 6" value="T" data-field="join.code.5" aria-invalid="true" aria-describedby="code-error"></span></div>
+        </fieldset>
+        <fieldset class="code-input" data-when="unreachable" hidden>
+          <legend class="code-input__legend" data-es="INTRODUCE EL CÓDIGO DE ACCESO">ENTER ACCESS CODE</legend>
+          <div class="code-input__cells"><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 1 of 6" value="" data-field="join.code.0" disabled></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 2 of 6" value="" data-field="join.code.1" disabled></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 3 of 6" value="" data-field="join.code.2" disabled></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 4 of 6" value="" data-field="join.code.3" disabled></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 5 of 6" value="" data-field="join.code.4" disabled></span><span class="code-input__slot frame"><input class="code-input__cell" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="1" pattern="[A-Za-z0-9]" aria-label="Character 6 of 6" value="" data-field="join.code.5" disabled></span></div>
+        </fieldset>
+        <p class="field-error" id="code-error" role="alert" data-when="bad-code" hidden><svg class="icon" data-icon="roll.panic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><rect x="7" y="1" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="2" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="6" y="3" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="9" y="3" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="6" y="4" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="9" y="4" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="5" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="5" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="5" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="6" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="4" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="7" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="11" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="4" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="8" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="11" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="9" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="10" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="10" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="2" y="11" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="11" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="13" y="11" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="2" y="12" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="12" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="13" y="12" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="1" y="13" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="14" y="13" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="1" y="14" width="14" height="1" fill="var(--px-3, #33ff33)"></rect></svg><span data-es="NO EXISTE ESA NAVE">NO SUCH VESSEL</span><span class="field-error__detail" data-es="Comprueba el código con tu Warden.">Check the code with your Warden.</span></p>
+        <button class="btn btn--primary btn--lg frame boot-in" style="--i:2" type="submit" data-action="join" data-when-not="unreachable" data-demo-goto="bad-code" data-es="UNIRSE">JOIN</button>
+        <button class="btn btn--primary btn--lg frame" type="submit" disabled data-when="unreachable" hidden data-es="UNIRSE">JOIN</button>
+      </form>
+      <div class="seat" data-when="returning" hidden>
+        <div class="seat__text">
+          <span class="seat__label" data-es="ASIENTO GUARDADO">SAVED SEAT</span>
+          <span class="seat__room" data-field="seat.roomName">MV KESTREL DRIFT</span>
+          <span class="field__hint"><span data-es="como">as</span> <span data-field="seat.callsign">SPARROW</span> · <span data-es="último acceso hace 2 días">last seen 2 days ago</span></span>
+        </div>
+        <a class="btn btn--secondary" href="#" data-action="rejoin-room" data-es="VOLVER A KESTREL DRIFT">REJOIN KESTREL DRIFT</a>
+      </div>
+      <h1 id="tagline" class="join__tagline boot-in" style="--i:4" data-es="Los sistemas de tu nave están en línea. Intenta no morir.">Your ship systems are online. Try not to die.</h1>
+      <p class="join__intro boot-in" style="--i:5" data-es="Compañero no oficial para Mothership® 1e. El Warden dirige la sesión desde un escritorio; hasta ocho tripulantes se unen desde el móvil con un código de seis caracteres. Sin cuentas.">An unofficial companion for Mothership® 1e. The Warden runs the session from a desk; up to eight crew join from their phones with a six-character code. No accounts.</p>
+    </section>
+  </div>
+
+  <div class="band">
+    <div class="band__grid">
+      <section class="band__col" aria-labelledby="news-h">
+        <h2 id="news-h" class="kicker" data-es="TRANSMISIONES">TRANSMISSIONS</h2>
+        <ul class="news-list" data-list="news" data-when="first-visit returning signed-in prefilled-code bad-code">
+          <li class="news-item" data-list="news">
+            <time class="news-item__date" datetime="2026-09-22" data-field="news.date">2026-09-22</time>
+            <div class="news-item__body">
+              <span class="tag tag--pinned"><span data-es="FIJADO">PINNED</span></span>
+              <h3 class="news-item__title"><a href="H-02.html" data-action="open-news" data-field="news.title">Deckplans now slice at 4× zoom</a></h3>
+              <p class="news-item__excerpt" data-field="news.excerpt">Upload one deckplan image and it is cut into tiles you can reveal zone by zone, pixel-exact up to 4×.</p>
+              <a class="news-item__more" href="H-02.html" data-action="open-news" data-es="LEER MÁS ▸">READ MORE ▸</a>
+            </div>
+          </li>
+          <li class="news-item" data-list="news">
+            <time class="news-item__date" datetime="2026-09-08" data-field="news.date">2026-09-08</time>
+            <div class="news-item__body">
+              
+              <h3 class="news-item__title"><a href="H-02.html" data-action="open-news" data-field="news.title">Spanish translation complete</a></h3>
+              <p class="news-item__excerpt" data-field="news.excerpt">Every screen, prompt and panic label now switches between English and Spanish without a reload.</p>
+              <a class="news-item__more" href="H-02.html" data-action="open-news" data-es="LEER MÁS ▸">READ MORE ▸</a>
+            </div>
+          </li>
+          <li class="news-item" data-list="news">
+            <time class="news-item__date" datetime="2026-08-30" data-field="news.date">2026-08-30</time>
+            <div class="news-item__body">
+              
+              <h3 class="news-item__title"><a href="H-02.html" data-action="open-news" data-field="news.title">Maintenance on 3 October</a></h3>
+              <p class="news-item__excerpt" data-field="news.excerpt">Rooms stay intact. Live sessions pause for about ten minutes starting 04:00 UTC.</p>
+              <a class="news-item__more" href="H-02.html" data-action="open-news" data-es="LEER MÁS ▸">READ MORE ▸</a>
+            </div>
+          </li>
+        </ul>
+        <div class="empty" data-when="no-news" hidden>
+          <h3 class="empty__title" data-es="SIN TRANSMISIONES">NO TRANSMISSIONS YET</h3>
+          <p class="empty__text" data-es="Los avisos de esta instancia aparecerán aquí.">Announcements from this instance will appear here.</p>
+        </div>
+        <div class="notice notice--offline" data-when="unreachable" hidden>
+          <svg class="icon" data-icon="com.disconnected" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><rect x="8" y="2" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="9" y="3" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="5" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="5" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="6" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="0" y="7" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="7" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="0" y="8" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="8" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="9" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="10" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="10" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="12" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="8" y="13" width="1" height="1" fill="var(--px-3, #33ff33)"></rect></svg>
+          <div class="notice__body">
+            <span class="notice__title" data-es="TRANSMISIONES NO DISPONIBLES">TRANSMISSIONS UNAVAILABLE</span>
+            <span class="notice__text" data-es="Las noticias se cargan del servidor. Volverán cuando se restablezca el enlace.">News loads from the server. It returns when the link does.</span>
+          </div>
+        </div>
+      </section>
+      <section class="band__col" aria-labelledby="upd-h">
+        <h2 id="upd-h" class="kicker" data-es="ACTUALIZACIONES">SYSTEM UPDATES</h2>
+        <ul class="release-list" data-list="releases">
+          <li class="release" data-list="releases">
+            <span class="release__version" data-field="release.version">0.9.2</span>
+            <div class="release__meta">
+              <time class="release__date" datetime="2026-09-22" data-field="release.date">2026-09-22</time>
+              <ul class="release__notes"><li><span class="tag tag--new" data-es="NUEVO">NEW</span><span data-field="release.highlight">Map tiles at 4× zoom</span></li><li><span class="tag tag--fixed" data-es="CORREGIDO">FIXED</span><span data-field="release.highlight">Timer drift after reconnect</span></li></ul>
+            </div>
+          </li>
+          <li class="release" data-list="releases">
+            <span class="release__version" data-field="release.version">0.9.1</span>
+            <div class="release__meta">
+              <time class="release__date" datetime="2026-09-10" data-field="release.date">2026-09-10</time>
+              <ul class="release__notes"><li><span class="tag tag--new" data-es="NUEVO">NEW</span><span data-field="release.highlight">Lines & veils suggestions</span></li><li><span class="tag tag--changed" data-es="CAMBIADO">CHANGED</span><span data-field="release.highlight">Roll feed keeps 50 entries</span></li></ul>
+            </div>
+          </li>
+          <li class="release" data-list="releases">
+            <span class="release__version" data-field="release.version">0.9.0</span>
+            <div class="release__meta">
+              <time class="release__date" datetime="2026-09-01" data-field="release.date">2026-09-01</time>
+              <ul class="release__notes"><li><span class="tag tag--new" data-es="NUEVO">NEW</span><span data-field="release.highlight">Spanish language</span></li><li><span class="tag tag--new" data-es="NUEVO">NEW</span><span data-field="release.highlight">Replay at 4× speed</span></li></ul>
+            </div>
+          </li>
+        </ul>
+        <a class="news-item__more" href="H-03.html" data-action="open-updates" data-es="TODAS LAS ACTUALIZACIONES ▸">ALL UPDATES ▸</a>
+      </section>
+      <section class="band__col" aria-labelledby="warden-h">
+        <h2 id="warden-h" class="kicker">WARDEN</h2>
+        <div class="panel frame" data-when-not="signed-in">
+          <p class="panel__text" data-es="Dirige una sala desde tu escritorio. Las salas viven en este navegador hasta que inicies sesión.">Run a room from your desk. Rooms live in this browser until you sign in.</p>
+          <div class="btn-row">
+            <a class="btn btn--secondary" href="#" data-action="open-warden-console" data-es="CONSOLA DEL WARDEN">WARDEN CONSOLE</a>
+            <a class="btn btn--ghost" href="H-04.html" data-action="sign-in" data-es="INICIAR SESIÓN">SIGN IN</a>
+          </div>
+          <p class="panel__foot" data-es="Iniciar sesión es opcional. Conserva tus salas entre dispositivos.">Signing in is optional. It keeps your rooms across devices.</p>
+        </div>
+        <div class="panel frame" data-when="signed-in" hidden>
+          <p class="panel__text"><span data-es="Sesión iniciada como">Signed in as</span> <strong data-field="warden.email">m.hale@example.com</strong></p>
+          <p class="panel__text"><span data-field="warden.roomCount">3</span> <span data-es="salas sincronizadas · 1 EN VIVO">rooms synced · 1 LIVE</span></p>
+          <div class="btn-row">
+            <a class="btn btn--primary frame" href="#" data-action="open-warden-console" data-es="ABRIR CONSOLA">OPEN CONSOLE</a>
+            <button class="btn btn--ghost" type="button" data-action="sign-out" data-es="CERRAR SESIÓN">SIGN OUT</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <a href="H-07.html" data-action="open-privacy" data-es="PRIVACIDAD">PRIVACY</a>
+  <span class="site-footer__disclaimer" data-es="No oficial. Compatible con Mothership® RPG.">Unofficial. Compatible with Mothership® RPG.</span>
+  <span data-field="app.version">v0.9.2</span>
+  <span class="telemetry telemetry--off" data-field="instance.telemetry"><i class="status-dot"></i><span data-es="TELEMETRÍA: DESACTIVADA">TELEMETRY: OFF</span></span>
+</footer>
+</body>
+</html>

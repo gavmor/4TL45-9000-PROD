@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Silkscreen&family=VT323&display=swap">
+<script src="icons-lib.js"></script>
+<style>
+body{margin:0;background:#040804;color:#33ff33;font-family:'IBM Plex Mono',monospace;}
+a{color:#33ff33;} a:hover{color:#d9ffd9;}
+button:focus-visible,a:focus-visible{outline:2px solid #d9ffd9;outline-offset:2px;}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#040804;padding:24px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px;">
+  <header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;border-bottom:1px solid #1f4d1f;padding-bottom:16px;">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div style="font-family:'Silkscreen',monospace;font-size:12px;color:#1f9a1f;letter-spacing:1px;">SYS.00 // ASSET PIPELINE // SPRITES 16×16</div>
+      <div style="font-family:'VT323',monospace;font-size:48px;line-height:1;color:#d9ffd9;">4TL45-9000 ICON LIBRARY</div>
+      <div style="font-size:14px;color:#1f9a1f;">{{ count }} icons · 3 sets · 4 color states · ids follow category.name</div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <a href="{{ jsonUrl }}" download="icons.json" style="font-family:'Silkscreen',monospace;font-size:12px;text-decoration:none;border:1px solid #33ff33;padding:8px 12px;color:#33ff33;" style-hover="background:#33ff33;color:#040804;">↓ ICONS.JSON</a>
+      <a href="{{ mdUrl }}" download="ICONS.md" style="font-family:'Silkscreen',monospace;font-size:12px;text-decoration:none;border:1px solid #33ff33;padding:8px 12px;color:#33ff33;" style-hover="background:#33ff33;color:#040804;">↓ ICONS.MD</a>
+    </div>
+  </header>
+
+  <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span style="font-family:'Silkscreen',monospace;font-size:12px;color:#1f9a1f;">SET</span>
+      <sc-for list="{{ setBtns }}" as="b" hint-placeholder-count="4">
+        <button onClick="{{ b.onClick }}" style="font-family:'Silkscreen',monospace;font-size:12px;padding:8px 12px;cursor:pointer;white-space:nowrap;border:1px solid #33ff33;background:{{ b.bg }};color:{{ b.fg }};">{{ b.label }}</button>
+      </sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span style="font-family:'Silkscreen',monospace;font-size:12px;color:#1f9a1f;">STATE</span>
+      <sc-for list="{{ stateBtns }}" as="b" hint-placeholder-count="4">
+        <button onClick="{{ b.onClick }}" style="font-family:'Silkscreen',monospace;font-size:12px;padding:8px 12px;cursor:pointer;white-space:nowrap;border:1px solid {{ b.color }};background:{{ b.bg }};color:{{ b.fg }};">{{ b.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+  <div style="font-size:14px;color:#1f9a1f;max-width:900px;text-wrap:pretty;">{{ setDesc }}</div>
+
+  <div style="display:flex;flex-wrap:wrap-reverse;flex-direction:row;gap:20px;align-items:flex-end;">
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0;flex:3 1 560px;">
+      <sc-for list="{{ cats }}" as="c" hint-placeholder-count="3">
+        <section style="border:1px solid #1f4d1f;background:#0a1a0a;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid #1f4d1f;">
+            <div style="font-family:'Silkscreen',monospace;font-size:12px;color:#d9ffd9;">{{ c.code }} // {{ c.label }}</div>
+            <div style="font-size:12px;color:#1f9a1f;">{{ c.where }}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax({{ tileMin }},1fr));background:#0a1a0a;">
+            <sc-for list="{{ c.icons }}" as="i" hint-placeholder-count="8">
+              <button onClick="{{ i.onClick }}" title="{{ i.use }}" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:0;box-shadow:inset -1px -1px 0 #1f4d1f;font-family:'IBM Plex Mono',monospace;outline:{{ i.outline }};outline-offset:-2px;background:#0a1a0a;cursor:pointer;color:#33ff33;" style-hover="background:#10280f;">
+                <div style="display:flex;gap:6px;">
+                  <sc-for list="{{ i.imgs }}" as="src" hint-placeholder-count="1">
+                    <img src="{{ src }}" alt="" width="{{ iconPx }}" height="{{ iconPx }}" style="image-rendering:pixelated;display:block;">
+                  </sc-for>
+                </div>
+                <div style="font-family:'Silkscreen',monospace;font-size:12px;color:#d9ffd9;text-align:center;line-height:1.2;">{{ i.name }}</div>
+                <div style="font-size:12px;color:#1f9a1f;">{{ i.id }}</div>
+              </button>
+            </sc-for>
+          </div>
+        </section>
+      </sc-for>
+    </div>
+
+    <aside style="position:sticky;top:16px;flex:1 1 340px;z-index:1;border:1px solid #1f4d1f;background:#0a1a0a;display:flex;flex-direction:column;min-width:0;">
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid #1f4d1f;">
+        <div style="font-family:'Silkscreen',monospace;font-size:12px;color:#d9ffd9;">SYS.99 // INSPECT</div>
+        <div style="font-size:12px;color:#1f9a1f;">{{ sel.id }}</div>
+      </div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="font-family:'VT323',monospace;font-size:36px;line-height:1;color:#d9ffd9;">{{ sel.name }}</div>
+          <div style="font-size:12px;color:#1f9a1f;">DEFAULT STATE: {{ sel.stateLabel }}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+          <sc-for list="{{ sel.big }}" as="b" hint-placeholder-count="3">
+            <div style="display:flex;flex-direction:column;gap:6px;align-items:center;">
+              <div style="width:100%;aspect-ratio:1;background:#040804;border:1px solid #1f4d1f;display:flex;align-items:center;justify-content:center;background-image:{{ gridBg }};background-size:6.25% 6.25%;">
+                <img src="{{ b.src }}" alt="{{ b.label }}" style="width:100%;height:100%;image-rendering:pixelated;display:block;">
+              </div>
+              <div style="font-family:'Silkscreen',monospace;font-size:12px;color:#33ff33;">{{ b.label }}</div>
+              <a href="{{ b.src4 }}" download="{{ b.file }}" style="font-size:12px;color:#1f9a1f;">PNG 4×</a>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-family:'Silkscreen',monospace;font-size:12px;color:#1f9a1f;">STATES · ACTUAL SIZE 1× / 2×</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            <sc-for list="{{ sel.states }}" as="s" hint-placeholder-count="4">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border:1px solid #1f4d1f;background:#040804;">
+                <div style="display:flex;align-items:flex-end;gap:6px;">
+                  <img src="{{ s.src }}" alt="" width="16" height="16" style="image-rendering:pixelated;display:block;">
+                  <img src="{{ s.src }}" alt="" width="32" height="32" style="image-rendering:pixelated;display:block;">
+                </div>
+                <div style="font-family:'Silkscreen',monospace;font-size:12px;color:{{ s.color }};">{{ s.label }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.45;">
+          <div><div style="font-family:'Silkscreen',monospace;font-size:12px;color:#1f9a1f;">DEPICTS</div><div style="color:#d9ffd9;">{{ sel.depicts }}</div></div>
+          <div><div style="font-family:'Silkscreen',monospace;font-size:12px;color:#1f9a1f;">USE</div><div style="color:#d9ffd9;">{{ sel.use }}</div></div>
+          <div><div style="font-family:'Silkscreen',monospace;font-size:12px;color:#1f9a1f;">FILES</div><div style="color:#33ff33;font-size:12px;word-break:break-all;">{{ sel.files }}</div></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;iconScale&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;2&quot;,&quot;3&quot;,&quot;4&quot;],&quot;default&quot;:&quot;3&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Board&quot;},&quot;showPixelGrid&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Board&quot;}}">
+class Component extends DCLogic {
+  state = { set: 'phosphor', st: 'nominal', sel: 'vit.health', ready: !!window.ICONLIB };
+  cache = {};
+  componentDidMount() {
+    if (!window.ICONLIB) { const t = setInterval(() => { if (window.ICONLIB) { clearInterval(t); this.setState({ ready: true }); } }, 50); }
+  }
+  img(icon, set, st, scale) {
+    const k = icon.id + set + st + scale;
+    if (!this.cache[k]) this.cache[k] = window.ICONLIB.paint(document.createElement('canvas'), icon, set, st, scale).toDataURL();
+    return this.cache[k];
+  }
+  renderVals() {
+    const L = window.ICONLIB;
+    if (!L) return { cats: [], setBtns: [], stateBtns: [], sel: {} };
+    const { set, st } = this.state;
+    if (!this.jsonUrl) {
+      this.jsonUrl = URL.createObjectURL(new Blob([JSON.stringify(L.manifest(), null, 2)], { type: 'application/json' }));
+      this.mdUrl = URL.createObjectURL(new Blob([L.markdown()], { type: 'text/markdown' }));
+    }
+    const px = +(this.props.iconScale ?? 3) * 16;
+    const all = set === 'all', sets = all ? Object.keys(L.SETS) : [set];
+    const setBtns = [...Object.entries(L.SETS).map(([k, v]) => ({ k, label: v.code + ' ' + v.label })), { k: 'all', label: 'COMPARE ALL' }]
+      .map(b => ({ ...b, bg: b.k === set ? '#33ff33' : 'transparent', fg: b.k === set ? '#040804' : '#33ff33', onClick: () => this.setState({ set: b.k }) }));
+    const stateBtns = Object.entries(L.STATES).map(([k, v]) => ({ label: v.label, color: v.c[3], bg: k === st ? v.c[3] : 'transparent', fg: k === st ? '#040804' : v.c[3], onClick: () => this.setState({ st: k }) }));
+    const cats = L.CATS.map(([id, label, where], n) => ({
+      code: 'SYS.' + String(n + 1).padStart(2, '0'), label, where,
+      icons: L.ICONS.filter(i => i.cat === id).map(i => ({
+        id: i.id, name: i.name, use: i.use,
+        imgs: sets.map(s => this.img(i, s, st, 1)),
+        outline: i.id === this.state.sel ? '2px solid ' + L.STATES[st].c[4] : 'none',
+        onClick: () => this.setState({ sel: i.id })
+      }))
+    }));
+    const icon = L.ICONS.find(i => i.id === this.state.sel) || L.ICONS[0];
+    const detailSet = all ? 'phosphor' : set;
+    const sel = {
+      id: icon.id, name: icon.name, depicts: icon.depicts, use: icon.use,
+      stateLabel: L.STATES[icon.state].label,
+      files: `icons/svg/<set>/${icon.id}.svg · icons/png/<set>/1x|4x/${icon.id}.png`,
+      big: Object.entries(L.SETS).map(([k, v]) => ({ label: v.code + ' ' + v.label, src: this.img(icon, k, st, 1), src4: this.img(icon, k, st, 4), file: `${icon.id}.${k}.${st}.png` })),
+      states: Object.entries(L.STATES).map(([k, v]) => ({ label: v.label, color: v.c[3], src: this.img(icon, detailSet, k, 1) }))
+    };
+    const showGrid = this.props.showPixelGrid ?? true;
+    return {
+      count: L.ICONS.length, setBtns, stateBtns, cats, sel,
+      setDesc: all ? 'Compare mode: each tile shows A PHOSPHOR, B SPRITE and C SCHEMATIC side by side.' : L.SETS[set].code + ' ' + L.SETS[set].label + ': ' + L.SETS[set].desc,
+      iconPx: all ? 32 : px, tileMin: all ? '150px' : Math.max(104, px + 40) + 'px',
+      jsonUrl: this.jsonUrl, mdUrl: this.mdUrl,
+      gridBg: showGrid ? 'linear-gradient(#10280f 1px,transparent 1px),linear-gradient(90deg,#10280f 1px,transparent 1px)' : 'none'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,385 @@
+/* Ported unchanged from docs/design/v2/crew/styles/tokens.css (PRD #52): the public base, the Warden console (batch A
+   with its port fixes, its corrections, batch B) and the crew terminal's block, scoped to html[data-surface="crew"].
+   Edit the design first, then copy. */
+/* 4TL45-9000 · Night watch · design tokens
+   Derived from the Industry system (steel ramp, Barlow Condensed over Barlow,
+   square hairline frames). Every value used by components.css lives here.
+   Fonts are self-hosted: place the files in design/fonts/ (see README). */
+
+@font-face { font-family: "Barlow"; font-weight: 400; font-style: normal; font-display: swap;
+  src: local("Barlow"), local("Barlow-Regular"), url("../fonts/Barlow-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-style: normal; font-display: swap;
+  src: local("Barlow Medium"), local("Barlow-Medium"), url("../fonts/Barlow-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-style: normal; font-display: swap;
+  src: local("Barlow Bold"), local("Barlow-Bold"), url("../fonts/Barlow-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 400; font-style: normal; font-display: swap;
+  src: local("Barlow Condensed"), local("BarlowCondensed-Regular"), url("../fonts/BarlowCondensed-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-style: normal; font-display: swap;
+  src: local("Barlow Condensed SemiBold"), local("BarlowCondensed-SemiBold"), url("../fonts/BarlowCondensed-SemiBold.woff2") format("woff2"); }
+
+:root {
+  /* — type — */
+  --font-heading: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-bold: 700;
+  --fw-heading: 600;
+
+  --text-scale: 1;
+  --fs-2xs: calc(12px * var(--text-scale));
+  --fs-xs:  calc(13px * var(--text-scale));
+  --fs-sm:  calc(14px * var(--text-scale));
+  --fs-md:  calc(16px * var(--text-scale)); /* port fix (warden/SIGNOFF.md #1: 16 px body text, OQ-18) */
+  --fs-lg:  calc(18px * var(--text-scale));
+  --fs-xl:  calc(22px * var(--text-scale));
+  --fs-2xl: calc(28px * var(--text-scale));
+  --fs-3xl: calc(36px * var(--text-scale));
+  --fs-4xl: calc(48px * var(--text-scale));
+  --fs-display: min(calc(clamp(40px, 6vw, 72px) * var(--text-scale)), 13vw);
+  --fs-code-cell: min(calc(clamp(32px, 6.5vw, 72px) * var(--text-scale)), 11vw);
+  --fs-error-code: min(calc(clamp(96px, 18vw, 220px) * var(--text-scale)), 34vw);
+
+  --lh-tight: 1.02;
+  --lh-heading: 1.12;
+  --lh-body: 1.55;
+  --lh-prose: 1.65;
+  --tracking-heading: 0.02em;
+  --tracking-caps: 0.06em;
+  --tracking-label: 0.16em;
+  --tracking-wide: 0.24em;
+
+  /* — steel ramp (Industry accent, OKLCH-generated) — */
+  --steel-100: #eef6ff;
+  --steel-200: #d6ebff;
+  --steel-300: #b5d9fd;
+  --steel-400: #94bce3;
+  --steel-500: #749dc4;
+  --steel-600: #597ea3;
+  --steel-700: #416180;
+  --steel-800: #2c455d;
+  --steel-900: #1d2d3d;
+  --steel-950: #16222e;
+  --paper: #eef1f4;
+
+  /* — roles — */
+  --c-ground: var(--steel-900);
+  --c-ground-deep: var(--steel-950);
+  --c-field: var(--steel-950);
+  --c-ink: var(--paper);
+  --c-ink-soft: color-mix(in srgb, var(--paper) 84%, transparent);
+  --c-ink-label: var(--steel-300);
+  --c-line: color-mix(in srgb, var(--paper) 22%, transparent);
+  --c-line-strong: color-mix(in srgb, var(--paper) 45%, transparent);
+  --c-line-faint: color-mix(in srgb, var(--paper) 10%, transparent);
+  --c-mark: color-mix(in srgb, var(--paper) 62%, transparent);
+  --c-hover: color-mix(in srgb, var(--paper) 10%, transparent);
+  --c-press: color-mix(in srgb, var(--paper) 18%, transparent);
+  --c-accent: var(--steel-400);
+  --c-accent-hover: var(--steel-300);
+  --c-accent-press: var(--steel-500);
+  --c-on-accent: var(--steel-900);
+  --c-link: var(--steel-300);
+  --c-link-hover: var(--steel-200);
+  --c-focus: var(--steel-300);
+
+  /* — semantic states (never color alone: pair with icon or word) — */
+  --c-nominal: oklch(0.82 0.11 155);
+  --c-warning: oklch(0.85 0.12 82);
+  --c-danger: oklch(0.72 0.16 25);
+  --c-offline: #b7b7ba;
+  --c-safety: oklch(0.80 0.12 305);
+  --c-nominal-tint: color-mix(in srgb, var(--c-nominal) 12%, var(--c-ground));
+  --c-warning-tint: color-mix(in srgb, var(--c-warning) 12%, var(--c-ground));
+  --c-danger-tint: color-mix(in srgb, var(--c-danger) 14%, var(--c-ground));
+  --c-offline-tint: color-mix(in srgb, var(--c-offline) 10%, var(--c-ground));
+  --c-on-state: var(--steel-900);
+
+  /* — spacing (Industry 0.85× density) — */
+  --space-1: 3.4px;
+  --space-2: 6.8px;
+  --space-3: 10.2px;
+  --space-4: 13.6px;
+  --space-6: 20.4px;
+  --space-8: 27.2px;
+  --space-10: 34px;
+  --space-12: 40.8px;
+  --space-16: 54.4px;
+  --space-24: 81.6px;
+  --gutter: clamp(20px, 4vw, 56px);
+  --page-max: 1280px;
+  --page-wide: 1440px;
+  --measure: 66ch;
+  --doc-max: 760px;
+  --touch: 44px;
+  --control-h: 48px;
+
+  /* — shape — */
+  --radius: 0;
+  --border: 1px;
+  --mark-size: 11px;
+  --mark-offset: -6px;
+
+  /* — elevation — */
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 16px 40px rgb(0 0 0 / 0.45);
+
+  /* — layers — */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-banner: 20;
+  --z-overlay: 100;
+  --z-dialog: 200;
+  --z-toast: 300;
+
+  /* — motion — */
+  --dur-fast: 120ms;
+  --dur: 220ms;
+  --dur-slow: 600ms;
+  --dur-blink: 1100ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+html[data-text="2"] { --text-scale: 1.15; }
+html[data-text="3"] { --text-scale: 1.3; }
+
+html[data-contrast="high"] {
+  --c-ground: #000;
+  --c-ground-deep: #000;
+  --c-field: #000;
+  --c-ink: #fff;
+  --c-ink-soft: #fff;
+  --c-ink-label: #fff;
+  --c-line: color-mix(in srgb, #fff 60%, transparent);
+  --c-line-strong: #fff;
+  --c-mark: #fff;
+  --c-accent: var(--steel-200);
+  --c-accent-hover: #fff;
+  --c-link: var(--steel-200);
+  --c-link-hover: #fff;
+  --c-focus: #fff;
+}
+
+html[data-fx="reduced"] { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   WARDEN CONSOLE · batch A additions. Nothing above this line changed.
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  /* console density: the public scale at 0.75× */
+  --cs-1: calc(var(--space-1) * 0.75);
+  --cs-2: calc(var(--space-2) * 0.75);
+  --cs-3: calc(var(--space-3) * 0.75);
+  --cs-4: calc(var(--space-4) * 0.75);
+  --cs-6: calc(var(--space-6) * 0.75);
+  --cs-8: calc(var(--space-8) * 0.75);
+  --cs-12: calc(var(--space-12) * 0.75);
+
+  /* console geometry */
+  --sysbar-h: 48px;
+  --rail-w: 176px;
+  --rail-w-collapsed: 64px;
+  --dock-w: 312px;
+  --drawer-w: 600px;
+  --drawer-w-wide: 760px;
+  --modal-w: 560px;
+  --console-control-h: 36px;
+  --icon-btn: 32px;
+  --key-btn-h: 44px;
+  --die: 44px;
+  --die-lg: 64px;
+
+  /* console roles */
+  --c-selected: color-mix(in srgb, var(--c-accent) 18%, transparent);
+  --c-scrim: rgb(8 13 19 / 0.74);
+  /* ATM-05's blackout overlay on the crew terminal (Andrés, 2026-10-21): its strength is set where it is used */
+  --c-blackout: #000;
+  --c-on-safety: var(--steel-900);
+  --c-safety-tint: color-mix(in srgb, var(--c-safety) 14%, var(--c-ground));
+  --c-safety-stripe: color-mix(in srgb, var(--c-safety) 80%, var(--c-ground));
+
+  /* patterns (background images; color never the only signal) */
+  --pattern-safety: repeating-linear-gradient(-45deg, var(--c-safety) 0 6px, var(--c-safety-stripe) 6px 12px);
+  --pattern-offline: repeating-linear-gradient(-45deg, var(--c-offline-tint) 0 8px, var(--c-ground) 8px 16px);
+  --pattern-unavailable: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-ink) 5%, transparent) 0 1px, transparent 1px 9px);
+
+  /* icon library color slots (approved 16×16 SVGs read --px-1..--px-4) */
+  --px-1: color-mix(in srgb, currentColor 28%, transparent);
+  --px-2: color-mix(in srgb, currentColor 62%, transparent);
+  --px-3: currentColor;
+  --px-4: color-mix(in srgb, currentColor 45%, #fff);
+
+  /* motion */
+  --dur-die: 680ms;
+  --stagger: 110ms;
+
+  /* layers */
+  --z-menu: 150;
+
+  /* port fix (warden/SIGNOFF.md #4), with batch B's value (warden-b/SIGNOFF.md, decision A): danger-colored text on dark
+     surfaces, for AA; --c-danger stays for fills and borders */
+  --c-danger-ink: oklch(0.80 0.12 25);
+}
+
+html[data-contrast="high"] {
+  --c-selected: color-mix(in srgb, #fff 22%, transparent);
+  --c-scrim: rgb(0 0 0 / 0.86);
+  --c-safety-tint: #000;
+  --c-safety-stripe: #000;
+  --c-nominal-tint: #000;
+  --c-warning-tint: #000;
+  --c-danger-tint: #000;
+  --c-danger-ink: #ffa498;
+  --c-offline-tint: #000;
+  --c-line-faint: color-mix(in srgb, #fff 40%, transparent);
+  --c-hover: color-mix(in srgb, #fff 18%, transparent);
+  --pattern-unavailable: none;
+}
+
+html[data-fx="reduced"] { --dur-die: 0ms; --stagger: 0ms; }
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   WARDEN CONSOLE · batch B additions. Nothing above this line changed.
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  /* danger-colored text on dark surfaces (--c-danger stays for fills and borders) */
+  --c-danger-ink: oklch(0.80 0.12 25);
+
+  /* private lines (amber, always with the word PRIVATE) */
+  --c-private: var(--c-warning);
+  --c-private-tint: var(--c-warning-tint);
+
+  /* map tokens: kind drives color, always with an icon and a label */
+  --c-token-crew: var(--c-nominal);
+  --c-token-npc: var(--steel-300);
+  --c-token-monster: oklch(0.78 0.14 50);
+  --c-token-prop: var(--paper);
+
+  /* map surfaces */
+  --c-map-plate: #1a2836;
+  --c-map-grid: color-mix(in srgb, var(--paper) 8%, transparent);
+  /* SHOW GRID (MAP-13, Andrés 2026-10-19): readable over a deckplan's image */
+  --c-map-grid-strong: color-mix(in srgb, var(--paper) 32%, transparent);
+  --c-void: #0a0f15;
+  --c-zone-revealed: var(--steel-400);
+  --c-zone-revealed-fill: color-mix(in srgb, var(--steel-400) 14%, transparent);
+  --c-zone-hidden: color-mix(in srgb, var(--paper) 42%, transparent);
+  --c-fog: color-mix(in srgb, var(--paper) 18%, transparent);
+
+  /* patterns */
+  --pattern-fog: repeating-linear-gradient(45deg, var(--c-fog) 0 2px, transparent 2px 8px);
+  --pattern-replay: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c-offline) 6%, transparent) 0 1px, transparent 1px 12px);
+
+  /* geometry */
+  --side-w: 300px;
+  --channels-w: 256px;
+  --map-handle: 8px;
+  --token: 28px;
+  --phone-w: 390px;
+  --phone-h: 844px;
+  --preview-scale: 0.5;
+  --hazard-blocks: 7;
+  --timeline-h: 72px;
+  --cell-gap: 2px;
+
+  /* motion */
+  --dur-reveal: 900ms;
+}
+
+html[data-contrast="high"] {
+  --c-danger-ink: #ffa498;
+  --c-map-plate: #000;
+  --c-map-grid: color-mix(in srgb, #fff 26%, transparent);
+  --c-map-grid-strong: color-mix(in srgb, #fff 60%, transparent);
+  --c-void: #000;
+  --c-zone-revealed: #fff;
+  --c-zone-revealed-fill: transparent;
+  --c-zone-hidden: #fff;
+  --c-fog: color-mix(in srgb, #fff 50%, transparent);
+  --c-token-npc: #a8dcff;
+  --pattern-replay: none;
+}
+
+html[data-fx="reduced"] { --dur-reveal: 0ms; }
+@media (prefers-reduced-motion: reduce) { :root { --dur-reveal: 0ms; } }
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   CREW TERMINAL · batch C additions. Nothing above this line changed
+   (except the corrections listed in updates/CHANGES.md).
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  /* crew type: body and inputs never under 16 px, labels never under 12 px */
+  --crew-fs-label: calc(12px * var(--text-scale));
+  --crew-fs-small: calc(14px * var(--text-scale));
+  --crew-fs-body: calc(16px * var(--text-scale));
+  --crew-fs-lead: calc(18px * var(--text-scale));
+  --crew-fs-title: calc(22px * var(--text-scale));
+  --crew-fs-readout: calc(28px * var(--text-scale));
+  --crew-fs-big: calc(40px * var(--text-scale));
+  --crew-fs-hero: calc(56px * var(--text-scale));
+
+  /* crew geometry */
+  --crew-target: 44px;
+  --strip-h: 48px;
+  --fkey-h: 56px;
+  --crew-pad: 16px;
+  --crew-col-left: 420px;
+  --crew-col-right: 380px;
+  --crew-die: 72px;
+  --pip: 14px;
+  --boot-line: 75ms;
+  --undo-window: 3s;
+  --result-dismiss: 6s;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* crew roles */
+  --c-self: var(--c-nominal);
+  --c-panic: var(--c-danger);
+  --c-dead-hardware: #6f6f73;
+  --c-static: color-mix(in srgb, var(--c-offline) 12%, transparent);
+  --pattern-scan: repeating-linear-gradient(0deg, color-mix(in srgb, #000 30%, transparent) 0 1px, transparent 1px 3px);
+  --pattern-static: repeating-linear-gradient(90deg, var(--c-static) 0 1px, transparent 1px 3px), repeating-linear-gradient(0deg, var(--c-static) 0 1px, transparent 1px 4px);
+
+  /* stress feedback (0 up to stress 4, 1 at stress 20); see html[data-stress] below */
+  --stress: 0;
+}
+html[data-contrast="high"] {
+  --c-dead-hardware: #fff;
+  --c-static: transparent;
+  --pattern-scan: none;
+}
+html[data-stress="5"] { --stress: 0.0625; } html[data-stress="6"] { --stress: 0.125; } html[data-stress="7"] { --stress: 0.1875; }
+html[data-stress="8"] { --stress: 0.25; } html[data-stress="9"] { --stress: 0.3125; } html[data-stress="10"] { --stress: 0.375; }
+html[data-stress="11"] { --stress: 0.4375; } html[data-stress="12"] { --stress: 0.5; } html[data-stress="13"] { --stress: 0.5625; }
+html[data-stress="14"] { --stress: 0.625; } html[data-stress="15"] { --stress: 0.6875; } html[data-stress="16"] { --stress: 0.75; }
+html[data-stress="17"] { --stress: 0.8125; } html[data-stress="18"] { --stress: 0.875; } html[data-stress="19"] { --stress: 0.9375; }
+html[data-stress="20"] { --stress: 1; }
+html[data-fx="reduced"], html[data-stress-feedback="off"] { --stress: 0; }
+@media (prefers-reduced-motion: reduce) { :root, html[data-stress] { --stress: 0; } }
+
+/* Puzzle devices (issue #13, Andrés 2026-11-21): the phone's keypads, terminals, terminal blocks and knobs are hardware,
+   so they get a small palette of their own: gunmetal plates, an LCD's glass and phosphor, three LEDs and bare copper. */
+:root {
+  --dev-plate: #2a3036;
+  --dev-plate-hi: #46505a;
+  --dev-plate-lo: #0d1013;
+  --dev-screw: #737e87;
+  --dev-lcd: #06130d;
+  --dev-lcd-ink: #8dffb8;
+  --dev-lcd-dim: #24533a;
+  --dev-led-red: #ff5a47;
+  --dev-led-amber: #ffb547;
+  --dev-led-green: #5cff9d;
+  --dev-copper: #d58a4f;
+}

@@ -1,0 +1,4558 @@
+{
+  "name": "4TL45-9000 icon library",
+  "version": "1.3",
+  "grid": "16x16 px, nearest-neighbor, scale by integers only",
+  "naming": "category.name (lowercase, snake_case). Category prefix = where it lives in the app.",
+  "sets": {
+    "phosphor": {
+      "code": "A",
+      "label": "PHOSPHOR",
+      "desc": "1-bit line glyphs in a single phosphor color. Densest, reads like the terminal font. Default for chrome, buttons, readouts."
+    },
+    "sprite": {
+      "code": "B",
+      "label": "SPRITE",
+      "desc": "Filled 8-color sprite: enclosed areas filled, top-left highlight, drop shadow. For tokens, inventory items, takeovers and bigger moments."
+    },
+    "schematic": {
+      "code": "C",
+      "label": "SCHEMATIC",
+      "desc": "Blueprint wireframe: solid areas hollowed to outlines, interiors hatched, registration marks and grid dots. For setup/editor modes, NAV map and reference screens."
+    }
+  },
+  "states": {
+    "nominal": {
+      "use": "Default. Green phosphor: normal, OK, available.",
+      "ramp": {
+        "px-1": "#1f4d1f",
+        "px-2": "#1f9a1f",
+        "px-3": "#33ff33",
+        "px-4": "#d9ffd9"
+      }
+    },
+    "warn": {
+      "use": "Amber: warning, private, attention needed.",
+      "ramp": {
+        "px-1": "#5c4000",
+        "px-2": "#a87400",
+        "px-3": "#ffb000",
+        "px-4": "#ffe6b0"
+      }
+    },
+    "alert": {
+      "use": "Red: panic, danger, destructive or broadcast actions only.",
+      "ramp": {
+        "px-1": "#5c1712",
+        "px-2": "#b02a22",
+        "px-3": "#ff4136",
+        "px-4": "#ffd6d2"
+      }
+    },
+    "offline": {
+      "use": "Grey: offline, dead hardware, disabled, replay.",
+      "ramp": {
+        "px-1": "#26302a",
+        "px-2": "#56615a",
+        "px-3": "#8d9a92",
+        "px-4": "#d3dad6"
+      }
+    }
+  },
+  "recolor": "SVGs paint with var(--px-1..4) and fall back to NOMINAL hex. Inline the SVG and set --px-1..4 from a state ramp to recolor. PNGs are exported in NOMINAL; recolor by mapping the nominal hex values to the target ramp.",
+  "categories": [
+    {
+      "id": "mod",
+      "label": "MODULES / NAV",
+      "where": "Module rail, F-key bar and program tabs"
+    },
+    {
+      "id": "sys",
+      "label": "SYSTEM",
+      "where": "Access, identity, session and display settings"
+    },
+    {
+      "id": "vit",
+      "label": "VITALS & STATUS",
+      "where": "Crew vitals strip, crew cards and character status"
+    },
+    {
+      "id": "roll",
+      "label": "ROLLS & DICE",
+      "where": "Roll panel, roll feed, Warden dice, demand and panic"
+    },
+    {
+      "id": "stat",
+      "label": "STATS & SAVES",
+      "where": "The 4 stats and 3 saves on the crew file and roll panel"
+    },
+    {
+      "id": "cls",
+      "label": "CLASSES",
+      "where": "Character class badges"
+    },
+    {
+      "id": "item",
+      "label": "WEAPONS & ITEMS",
+      "where": "Loadout, inventory, trinket, patch, credits"
+    },
+    {
+      "id": "map",
+      "label": "MAP TOKENS & TOOLS",
+      "where": "NAV map, mini-map, zone editor, tokens and fog of war"
+    },
+    {
+      "id": "evt",
+      "label": "EVENTS",
+      "where": "Event broadcaster presets, takeovers, tickers, timers"
+    },
+    {
+      "id": "env",
+      "label": "ENVIRONMENT",
+      "where": "Environment telemetry readouts (global and per zone)"
+    },
+    {
+      "id": "saf",
+      "label": "SAFETY",
+      "where": "X-card, pause, check-in, lines and veils"
+    },
+    {
+      "id": "com",
+      "label": "COMMS & CONNECTION",
+      "where": "Channels, private lines, uplink and connection state"
+    },
+    {
+      "id": "act",
+      "label": "ACTIONS",
+      "where": "Buttons and quick actions across both surfaces"
+    },
+    {
+      "id": "aud",
+      "label": "AUDIO",
+      "where": "Audio bus, soundboard and per-client volume"
+    },
+    {
+      "id": "nav",
+      "label": "NAVIGATION",
+      "where": "Back, next and collapse controls (PHOSPHOR only, ICONS-02)"
+    },
+    {
+      "id": "obj",
+      "label": "OBJECTS",
+      "where": "Map objects on W-05 and NAV: plan symbols for doors and windows, pictograms for furniture (ICONS-03; SPRITE and SCHEMATIC derived in SPRITES-01)"
+    },
+    {
+      "id": "tok",
+      "label": "TOKEN SPRITES",
+      "where": "Map tokens drawn in the SPRITE set on W-05, NAV and OPS's mini-map: people for crew and NPCs, creatures for monsters (SPRITES-01)"
+    }
+  ],
+  "icons": [
+    {
+      "id": "mod.ops",
+      "category": "mod",
+      "name": "OPS",
+      "depicts": "Four panels, one with an LED",
+      "use": "Warden module rail: OPS dashboard (key 1)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.ops.svg",
+          "sprite": "icons/svg/sprite/mod.ops.svg",
+          "schematic": "icons/svg/schematic/mod.ops.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.ops.png",
+          "sprite": "icons/png/sprite/1x/mod.ops.png",
+          "schematic": "icons/png/schematic/1x/mod.ops.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.ops.png",
+          "sprite": "icons/png/sprite/4x/mod.ops.png",
+          "schematic": "icons/png/schematic/4x/mod.ops.png"
+        }
+      }
+    },
+    {
+      "id": "mod.crew",
+      "category": "mod",
+      "name": "CREW",
+      "depicts": "Person bust (head and shoulders)",
+      "use": "CREW program / roster module (F1, key 2)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.crew.svg",
+          "sprite": "icons/svg/sprite/mod.crew.svg",
+          "schematic": "icons/svg/schematic/mod.crew.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.crew.png",
+          "sprite": "icons/png/sprite/1x/mod.crew.png",
+          "schematic": "icons/png/schematic/1x/mod.crew.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.crew.png",
+          "sprite": "icons/png/sprite/4x/mod.crew.png",
+          "schematic": "icons/png/schematic/4x/mod.crew.png"
+        }
+      }
+    },
+    {
+      "id": "mod.nav",
+      "category": "mod",
+      "name": "NAV / MAP",
+      "depicts": "Folded map with three panels",
+      "use": "NAV program (F2) and Warden MAP module (key 3)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.nav.svg",
+          "sprite": "icons/svg/sprite/mod.nav.svg",
+          "schematic": "icons/svg/schematic/mod.nav.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.nav.png",
+          "sprite": "icons/png/sprite/1x/mod.nav.png",
+          "schematic": "icons/png/schematic/1x/mod.nav.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.nav.png",
+          "sprite": "icons/png/sprite/4x/mod.nav.png",
+          "schematic": "icons/png/schematic/4x/mod.nav.png"
+        }
+      }
+    },
+    {
+      "id": "mod.comms",
+      "category": "mod",
+      "name": "COMMS",
+      "depicts": "Speech bubble with text lines",
+      "use": "COMMS program (F3, key 4)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.comms.svg",
+          "sprite": "icons/svg/sprite/mod.comms.svg",
+          "schematic": "icons/svg/schematic/mod.comms.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.comms.png",
+          "sprite": "icons/png/sprite/1x/mod.comms.png",
+          "schematic": "icons/png/schematic/1x/mod.comms.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.comms.png",
+          "sprite": "icons/png/sprite/4x/mod.comms.png",
+          "schematic": "icons/png/schematic/4x/mod.comms.png"
+        }
+      }
+    },
+    {
+      "id": "mod.log",
+      "category": "mod",
+      "name": "LOG",
+      "depicts": "Printed sheet with lines",
+      "use": "LOG program (F4) and Warden LOG dock tab",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.log.svg",
+          "sprite": "icons/svg/sprite/mod.log.svg",
+          "schematic": "icons/svg/schematic/mod.log.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.log.png",
+          "sprite": "icons/png/sprite/1x/mod.log.png",
+          "schematic": "icons/png/schematic/1x/mod.log.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.log.png",
+          "sprite": "icons/png/sprite/4x/mod.log.png",
+          "schematic": "icons/png/schematic/4x/mod.log.png"
+        }
+      }
+    },
+    {
+      "id": "mod.events",
+      "category": "mod",
+      "name": "EVENTS",
+      "depicts": "Rotating warning beacon with rays",
+      "use": "Warden EVENTS module (key 5)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.events.svg",
+          "sprite": "icons/svg/sprite/mod.events.svg",
+          "schematic": "icons/svg/schematic/mod.events.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.events.png",
+          "sprite": "icons/png/sprite/1x/mod.events.png",
+          "schematic": "icons/png/schematic/1x/mod.events.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.events.png",
+          "sprite": "icons/png/sprite/4x/mod.events.png",
+          "schematic": "icons/png/schematic/4x/mod.events.png"
+        }
+      }
+    },
+    {
+      "id": "mod.notes",
+      "category": "mod",
+      "name": "NOTES",
+      "depicts": "Spiral notepad",
+      "use": "Warden NOTES module (key 6) and notes dock tab; player personal notes",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.notes.svg",
+          "sprite": "icons/svg/sprite/mod.notes.svg",
+          "schematic": "icons/svg/schematic/mod.notes.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.notes.png",
+          "sprite": "icons/png/sprite/1x/mod.notes.png",
+          "schematic": "icons/png/schematic/1x/mod.notes.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.notes.png",
+          "sprite": "icons/png/sprite/4x/mod.notes.png",
+          "schematic": "icons/png/schematic/4x/mod.notes.png"
+        }
+      }
+    },
+    {
+      "id": "mod.replay",
+      "category": "mod",
+      "name": "REPLAY",
+      "depicts": "Circular arrow turning back",
+      "use": "Warden REPLAY module (key 7), replay picker. Grey = replay state",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.replay.svg",
+          "sprite": "icons/svg/sprite/mod.replay.svg",
+          "schematic": "icons/svg/schematic/mod.replay.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.replay.png",
+          "sprite": "icons/png/sprite/1x/mod.replay.png",
+          "schematic": "icons/png/schematic/1x/mod.replay.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.replay.png",
+          "sprite": "icons/png/sprite/4x/mod.replay.png",
+          "schematic": "icons/png/schematic/4x/mod.replay.png"
+        }
+      }
+    },
+    {
+      "id": "mod.room",
+      "category": "mod",
+      "name": "ROOM",
+      "depicts": "Double door with handles",
+      "use": "Warden ROOM module / lobby (key 8)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.room.svg",
+          "sprite": "icons/svg/sprite/mod.room.svg",
+          "schematic": "icons/svg/schematic/mod.room.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.room.png",
+          "sprite": "icons/png/sprite/1x/mod.room.png",
+          "schematic": "icons/png/schematic/1x/mod.room.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.room.png",
+          "sprite": "icons/png/sprite/4x/mod.room.png",
+          "schematic": "icons/png/schematic/4x/mod.room.png"
+        }
+      }
+    },
+    {
+      "id": "mod.registry",
+      "category": "mod",
+      "name": "VESSEL REGISTRY",
+      "depicts": "Small spaceship in profile",
+      "use": "Vessel registry (room list), room cards, ENTER",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.registry.svg",
+          "sprite": "icons/svg/sprite/mod.registry.svg",
+          "schematic": "icons/svg/schematic/mod.registry.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.registry.png",
+          "sprite": "icons/png/sprite/1x/mod.registry.png",
+          "schematic": "icons/png/schematic/1x/mod.registry.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.registry.png",
+          "sprite": "icons/png/sprite/4x/mod.registry.png",
+          "schematic": "icons/png/schematic/4x/mod.registry.png"
+        }
+      }
+    },
+    {
+      "id": "mod.config",
+      "category": "mod",
+      "name": "CONFIG",
+      "depicts": "Gear with 8 teeth",
+      "use": "CONFIG program (from status strip), room settings",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/mod.config.svg",
+          "sprite": "icons/svg/sprite/mod.config.svg",
+          "schematic": "icons/svg/schematic/mod.config.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/mod.config.png",
+          "sprite": "icons/png/sprite/1x/mod.config.png",
+          "schematic": "icons/png/schematic/1x/mod.config.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/mod.config.png",
+          "sprite": "icons/png/sprite/4x/mod.config.png",
+          "schematic": "icons/png/schematic/4x/mod.config.png"
+        }
+      }
+    },
+    {
+      "id": "sys.power",
+      "category": "sys",
+      "name": "BOOT / POWER",
+      "depicts": "Power symbol",
+      "use": "Boot self-test, START / END SESSION",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/sys.power.svg",
+          "sprite": "icons/svg/sprite/sys.power.svg",
+          "schematic": "icons/svg/schematic/sys.power.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/sys.power.png",
+          "sprite": "icons/png/sprite/1x/sys.power.png",
+          "schematic": "icons/png/schematic/1x/sys.power.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/sys.power.png",
+          "sprite": "icons/png/sprite/4x/sys.power.png",
+          "schematic": "icons/png/schematic/4x/sys.power.png"
+        }
+      }
+    },
+    {
+      "id": "sys.access",
+      "category": "sys",
+      "name": "ACCESS CODE",
+      "depicts": "Key",
+      "use": "ACCESS CODE entry, invite code, CREW ACCESS door",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/sys.access.svg",
+          "sprite": "icons/svg/sprite/sys.access.svg",
+          "schematic": "icons/svg/schematic/sys.access.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/sys.access.png",
+          "sprite": "icons/png/sprite/1x/sys.access.png",
+          "schematic": "icons/png/schematic/1x/sys.access.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/sys.access.png",
+          "sprite": "icons/png/sprite/4x/sys.access.png",
+          "schematic": "icons/png/schematic/4x/sys.access.png"
+        }
+      }
+    },
+    {
+      "id": "sys.warden",
+      "category": "sys",
+      "name": "WARDEN",
+      "depicts": "Monitor showing an eye",
+      "use": "WARDEN CONSOLE door, Warden identity / clearance",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/sys.warden.svg",
+          "sprite": "icons/svg/sprite/sys.warden.svg",
+          "schematic": "icons/svg/schematic/sys.warden.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/sys.warden.png",
+          "sprite": "icons/png/sprite/1x/sys.warden.png",
+          "schematic": "icons/png/schematic/1x/sys.warden.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/sys.warden.png",
+          "sprite": "icons/png/sprite/4x/sys.warden.png",
+          "schematic": "icons/png/schematic/4x/sys.warden.png"
+        }
+      }
+    },
+    {
+      "id": "sys.language",
+      "category": "sys",
+      "name": "LANGUAGE",
+      "depicts": "Globe with meridians",
+      "use": "EN / ES language toggle",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/sys.language.svg",
+          "sprite": "icons/svg/sprite/sys.language.svg",
+          "schematic": "icons/svg/schematic/sys.language.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/sys.language.png",
+          "sprite": "icons/png/sprite/1x/sys.language.png",
+          "schematic": "icons/png/schematic/1x/sys.language.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/sys.language.png",
+          "sprite": "icons/png/sprite/4x/sys.language.png",
+          "schematic": "icons/png/schematic/4x/sys.language.png"
+        }
+      }
+    },
+    {
+      "id": "sys.contrast",
+      "category": "sys",
+      "name": "HIGH CONTRAST",
+      "depicts": "Circle half filled",
+      "use": "HIGH CONTRAST setting",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/sys.contrast.svg",
+          "sprite": "icons/svg/sprite/sys.contrast.svg",
+          "schematic": "icons/svg/schematic/sys.contrast.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/sys.contrast.png",
+          "sprite": "icons/png/sprite/1x/sys.contrast.png",
+          "schematic": "icons/png/schematic/1x/sys.contrast.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/sys.contrast.png",
+          "sprite": "icons/png/sprite/4x/sys.contrast.png",
+          "schematic": "icons/png/schematic/4x/sys.contrast.png"
+        }
+      }
+    },
+    {
+      "id": "sys.reduce_fx",
+      "category": "sys",
+      "name": "REDUCE FX",
+      "depicts": "Screen with scanlines, struck through",
+      "use": "REDUCE FX setting (disables animated CRT layers)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/sys.reduce_fx.svg",
+          "sprite": "icons/svg/sprite/sys.reduce_fx.svg",
+          "schematic": "icons/svg/schematic/sys.reduce_fx.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/sys.reduce_fx.png",
+          "sprite": "icons/png/sprite/1x/sys.reduce_fx.png",
+          "schematic": "icons/png/schematic/1x/sys.reduce_fx.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/sys.reduce_fx.png",
+          "sprite": "icons/png/sprite/4x/sys.reduce_fx.png",
+          "schematic": "icons/png/schematic/4x/sys.reduce_fx.png"
+        }
+      }
+    },
+    {
+      "id": "sys.clock",
+      "category": "sys",
+      "name": "SESSION CLOCK",
+      "depicts": "Clock face",
+      "use": "Session clock in system bar / status strip",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/sys.clock.svg",
+          "sprite": "icons/svg/sprite/sys.clock.svg",
+          "schematic": "icons/svg/schematic/sys.clock.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/sys.clock.png",
+          "sprite": "icons/png/sprite/1x/sys.clock.png",
+          "schematic": "icons/png/schematic/1x/sys.clock.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/sys.clock.png",
+          "sprite": "icons/png/sprite/4x/sys.clock.png",
+          "schematic": "icons/png/schematic/4x/sys.clock.png"
+        }
+      }
+    },
+    {
+      "id": "vit.health",
+      "category": "vit",
+      "name": "HEALTH",
+      "depicts": "Heart",
+      "use": "Health cells gauge label, restore Health",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.health.svg",
+          "sprite": "icons/svg/sprite/vit.health.svg",
+          "schematic": "icons/svg/schematic/vit.health.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.health.png",
+          "sprite": "icons/png/sprite/1x/vit.health.png",
+          "schematic": "icons/png/schematic/1x/vit.health.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.health.png",
+          "sprite": "icons/png/sprite/4x/vit.health.png",
+          "schematic": "icons/png/schematic/4x/vit.health.png"
+        }
+      }
+    },
+    {
+      "id": "vit.wound",
+      "category": "vit",
+      "name": "WOUND",
+      "depicts": "Circle with a jagged slash",
+      "use": "Wound pips label, wound roll result, remove a Wound",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.wound.svg",
+          "sprite": "icons/svg/sprite/vit.wound.svg",
+          "schematic": "icons/svg/schematic/vit.wound.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.wound.png",
+          "sprite": "icons/png/sprite/1x/vit.wound.png",
+          "schematic": "icons/png/schematic/1x/vit.wound.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.wound.png",
+          "sprite": "icons/png/sprite/4x/vit.wound.png",
+          "schematic": "icons/png/schematic/4x/vit.wound.png"
+        }
+      }
+    },
+    {
+      "id": "vit.stress",
+      "category": "vit",
+      "name": "STRESS",
+      "depicts": "Jagged spike wave",
+      "use": "Stress readout, ±STRESS, stress changes in LOG",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.stress.svg",
+          "sprite": "icons/svg/sprite/vit.stress.svg",
+          "schematic": "icons/svg/schematic/vit.stress.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.stress.png",
+          "sprite": "icons/png/sprite/1x/vit.stress.png",
+          "schematic": "icons/png/schematic/1x/vit.stress.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.stress.png",
+          "sprite": "icons/png/sprite/4x/vit.stress.png",
+          "schematic": "icons/png/schematic/4x/vit.stress.png"
+        }
+      }
+    },
+    {
+      "id": "vit.stress_min",
+      "category": "vit",
+      "name": "MIN STRESS",
+      "depicts": "Spike wave above a floor bar",
+      "use": "Minimum Stress readout",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.stress_min.svg",
+          "sprite": "icons/svg/sprite/vit.stress_min.svg",
+          "schematic": "icons/svg/schematic/vit.stress_min.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.stress_min.png",
+          "sprite": "icons/png/sprite/1x/vit.stress_min.png",
+          "schematic": "icons/png/schematic/1x/vit.stress_min.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.stress_min.png",
+          "sprite": "icons/png/sprite/4x/vit.stress_min.png",
+          "schematic": "icons/png/schematic/4x/vit.stress_min.png"
+        }
+      }
+    },
+    {
+      "id": "vit.armor",
+      "category": "vit",
+      "name": "ARMOR",
+      "depicts": "Shield",
+      "use": "Armor AP / DR readout, cover presets",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.armor.svg",
+          "sprite": "icons/svg/sprite/vit.armor.svg",
+          "schematic": "icons/svg/schematic/vit.armor.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.armor.png",
+          "sprite": "icons/png/sprite/1x/vit.armor.png",
+          "schematic": "icons/png/schematic/1x/vit.armor.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.armor.png",
+          "sprite": "icons/png/sprite/4x/vit.armor.png",
+          "schematic": "icons/png/schematic/4x/vit.armor.png"
+        }
+      }
+    },
+    {
+      "id": "vit.armor_destroyed",
+      "category": "vit",
+      "name": "ARMOR DESTROYED",
+      "depicts": "Shield split by a crack",
+      "use": "Armor DESTROYED state",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.armor_destroyed.svg",
+          "sprite": "icons/svg/sprite/vit.armor_destroyed.svg",
+          "schematic": "icons/svg/schematic/vit.armor_destroyed.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.armor_destroyed.png",
+          "sprite": "icons/png/sprite/1x/vit.armor_destroyed.png",
+          "schematic": "icons/png/schematic/1x/vit.armor_destroyed.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.armor_destroyed.png",
+          "sprite": "icons/png/sprite/4x/vit.armor_destroyed.png",
+          "schematic": "icons/png/schematic/4x/vit.armor_destroyed.png"
+        }
+      }
+    },
+    {
+      "id": "vit.bleeding",
+      "category": "vit",
+      "name": "BLEEDING",
+      "depicts": "Drop",
+      "use": "Bleeding indicator (per round), clear bleeding",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.bleeding.svg",
+          "sprite": "icons/svg/sprite/vit.bleeding.svg",
+          "schematic": "icons/svg/schematic/vit.bleeding.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.bleeding.png",
+          "sprite": "icons/png/sprite/1x/vit.bleeding.png",
+          "schematic": "icons/png/schematic/1x/vit.bleeding.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.bleeding.png",
+          "sprite": "icons/png/sprite/4x/vit.bleeding.png",
+          "schematic": "icons/png/schematic/4x/vit.bleeding.png"
+        }
+      }
+    },
+    {
+      "id": "vit.condition",
+      "category": "vit",
+      "name": "CONDITION",
+      "depicts": "Luggage tag",
+      "use": "Condition chips (panic, wound, Warden, other)",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.condition.svg",
+          "sprite": "icons/svg/sprite/vit.condition.svg",
+          "schematic": "icons/svg/schematic/vit.condition.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.condition.png",
+          "sprite": "icons/png/sprite/1x/vit.condition.png",
+          "schematic": "icons/png/schematic/1x/vit.condition.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.condition.png",
+          "sprite": "icons/png/sprite/4x/vit.condition.png",
+          "schematic": "icons/png/schematic/4x/vit.condition.png"
+        }
+      }
+    },
+    {
+      "id": "vit.unconscious",
+      "category": "vit",
+      "name": "UNCONSCIOUS",
+      "depicts": "Large and small Z",
+      "use": "Status: unconscious",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.unconscious.svg",
+          "sprite": "icons/svg/sprite/vit.unconscious.svg",
+          "schematic": "icons/svg/schematic/vit.unconscious.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.unconscious.png",
+          "sprite": "icons/png/sprite/1x/vit.unconscious.png",
+          "schematic": "icons/png/schematic/1x/vit.unconscious.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.unconscious.png",
+          "sprite": "icons/png/sprite/4x/vit.unconscious.png",
+          "schematic": "icons/png/schematic/4x/vit.unconscious.png"
+        }
+      }
+    },
+    {
+      "id": "vit.dying",
+      "category": "vit",
+      "name": "DYING",
+      "depicts": "Monitor with a weak heartbeat trace",
+      "use": "Status: dying; death save pending; CHECK VITALS",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.dying.svg",
+          "sprite": "icons/svg/sprite/vit.dying.svg",
+          "schematic": "icons/svg/schematic/vit.dying.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.dying.png",
+          "sprite": "icons/png/sprite/1x/vit.dying.png",
+          "schematic": "icons/png/schematic/1x/vit.dying.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.dying.png",
+          "sprite": "icons/png/sprite/4x/vit.dying.png",
+          "schematic": "icons/png/schematic/4x/vit.dying.png"
+        }
+      }
+    },
+    {
+      "id": "vit.dead",
+      "category": "vit",
+      "name": "DEAD",
+      "depicts": "Skull",
+      "use": "Status: dead; campaign archive",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.dead.svg",
+          "sprite": "icons/svg/sprite/vit.dead.svg",
+          "schematic": "icons/svg/schematic/vit.dead.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.dead.png",
+          "sprite": "icons/png/sprite/1x/vit.dead.png",
+          "schematic": "icons/png/schematic/1x/vit.dead.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.dead.png",
+          "sprite": "icons/png/sprite/4x/vit.dead.png",
+          "schematic": "icons/png/schematic/4x/vit.dead.png"
+        }
+      }
+    },
+    {
+      "id": "vit.retired",
+      "category": "vit",
+      "name": "RETIRED",
+      "depicts": "Archive box",
+      "use": "Status: retired; campaign archive",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.retired.svg",
+          "sprite": "icons/svg/sprite/vit.retired.svg",
+          "schematic": "icons/svg/schematic/vit.retired.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.retired.png",
+          "sprite": "icons/png/sprite/1x/vit.retired.png",
+          "schematic": "icons/png/schematic/1x/vit.retired.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.retired.png",
+          "sprite": "icons/png/sprite/4x/vit.retired.png",
+          "schematic": "icons/png/schematic/4x/vit.retired.png"
+        }
+      }
+    },
+    {
+      "id": "vit.no_signal",
+      "category": "vit",
+      "name": "NO SIGNAL",
+      "depicts": "Empty signal bars with an X",
+      "use": "VITALS: NO SIGNAL dead-hardware state (death save hidden)",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.no_signal.svg",
+          "sprite": "icons/svg/sprite/vit.no_signal.svg",
+          "schematic": "icons/svg/schematic/vit.no_signal.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.no_signal.png",
+          "sprite": "icons/png/sprite/1x/vit.no_signal.png",
+          "schematic": "icons/png/schematic/1x/vit.no_signal.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.no_signal.png",
+          "sprite": "icons/png/sprite/4x/vit.no_signal.png",
+          "schematic": "icons/png/schematic/4x/vit.no_signal.png"
+        }
+      }
+    },
+    {
+      "id": "vit.high_score",
+      "category": "vit",
+      "name": "HIGH SCORE",
+      "depicts": "Trophy cup",
+      "use": "High Score on crew file and END SESSION survivors",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/vit.high_score.svg",
+          "sprite": "icons/svg/sprite/vit.high_score.svg",
+          "schematic": "icons/svg/schematic/vit.high_score.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/vit.high_score.png",
+          "sprite": "icons/png/sprite/1x/vit.high_score.png",
+          "schematic": "icons/png/schematic/1x/vit.high_score.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/vit.high_score.png",
+          "sprite": "icons/png/sprite/4x/vit.high_score.png",
+          "schematic": "icons/png/schematic/4x/vit.high_score.png"
+        }
+      }
+    },
+    {
+      "id": "roll.dice",
+      "category": "roll",
+      "name": "ROLL",
+      "depicts": "Die face showing five",
+      "use": "ROLL button, roll panel, roll feed",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.dice.svg",
+          "sprite": "icons/svg/sprite/roll.dice.svg",
+          "schematic": "icons/svg/schematic/roll.dice.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.dice.png",
+          "sprite": "icons/png/sprite/1x/roll.dice.png",
+          "schematic": "icons/png/schematic/1x/roll.dice.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.dice.png",
+          "sprite": "icons/png/sprite/4x/roll.dice.png",
+          "schematic": "icons/png/schematic/4x/roll.dice.png"
+        }
+      }
+    },
+    {
+      "id": "roll.d10",
+      "category": "roll",
+      "name": "D10",
+      "depicts": "Ten-sided die (kite)",
+      "use": "d10 in Warden dice and damage formulas",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.d10.svg",
+          "sprite": "icons/svg/sprite/roll.d10.svg",
+          "schematic": "icons/svg/schematic/roll.d10.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.d10.png",
+          "sprite": "icons/png/sprite/1x/roll.d10.png",
+          "schematic": "icons/png/schematic/1x/roll.d10.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.d10.png",
+          "sprite": "icons/png/sprite/4x/roll.d10.png",
+          "schematic": "icons/png/schematic/4x/roll.d10.png"
+        }
+      }
+    },
+    {
+      "id": "roll.d20",
+      "category": "roll",
+      "name": "D20",
+      "depicts": "Twenty-sided die (hexagon with triangle)",
+      "use": "d20 in Warden dice; panic check die",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.d20.svg",
+          "sprite": "icons/svg/sprite/roll.d20.svg",
+          "schematic": "icons/svg/schematic/roll.d20.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.d20.png",
+          "sprite": "icons/png/sprite/1x/roll.d20.png",
+          "schematic": "icons/png/schematic/1x/roll.d20.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.d20.png",
+          "sprite": "icons/png/sprite/4x/roll.d20.png",
+          "schematic": "icons/png/schematic/4x/roll.d20.png"
+        }
+      }
+    },
+    {
+      "id": "roll.d100",
+      "category": "roll",
+      "name": "D100",
+      "depicts": "Percent sign",
+      "use": "d100 / percentile checks and saves",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.d100.svg",
+          "sprite": "icons/svg/sprite/roll.d100.svg",
+          "schematic": "icons/svg/schematic/roll.d100.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.d100.png",
+          "sprite": "icons/png/sprite/1x/roll.d100.png",
+          "schematic": "icons/png/schematic/1x/roll.d100.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.d100.png",
+          "sprite": "icons/png/sprite/4x/roll.d100.png",
+          "schematic": "icons/png/schematic/4x/roll.d100.png"
+        }
+      }
+    },
+    {
+      "id": "roll.advantage",
+      "category": "roll",
+      "name": "ADVANTAGE [+]",
+      "depicts": "Plus in square brackets",
+      "use": "[+] toggle: roll twice, keep best",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.advantage.svg",
+          "sprite": "icons/svg/sprite/roll.advantage.svg",
+          "schematic": "icons/svg/schematic/roll.advantage.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.advantage.png",
+          "sprite": "icons/png/sprite/1x/roll.advantage.png",
+          "schematic": "icons/png/schematic/1x/roll.advantage.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.advantage.png",
+          "sprite": "icons/png/sprite/4x/roll.advantage.png",
+          "schematic": "icons/png/schematic/4x/roll.advantage.png"
+        }
+      }
+    },
+    {
+      "id": "roll.disadvantage",
+      "category": "roll",
+      "name": "DISADVANTAGE [-]",
+      "depicts": "Minus in square brackets",
+      "use": "[-] toggle: roll twice, keep worst",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.disadvantage.svg",
+          "sprite": "icons/svg/sprite/roll.disadvantage.svg",
+          "schematic": "icons/svg/schematic/roll.disadvantage.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.disadvantage.png",
+          "sprite": "icons/png/sprite/1x/roll.disadvantage.png",
+          "schematic": "icons/png/schematic/1x/roll.disadvantage.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.disadvantage.png",
+          "sprite": "icons/png/sprite/4x/roll.disadvantage.png",
+          "schematic": "icons/png/schematic/4x/roll.disadvantage.png"
+        }
+      }
+    },
+    {
+      "id": "roll.target",
+      "category": "roll",
+      "name": "TARGET",
+      "depicts": "Crosshair",
+      "use": "Target number shown before rolling",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.target.svg",
+          "sprite": "icons/svg/sprite/roll.target.svg",
+          "schematic": "icons/svg/schematic/roll.target.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.target.png",
+          "sprite": "icons/png/sprite/1x/roll.target.png",
+          "schematic": "icons/png/schematic/1x/roll.target.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.target.png",
+          "sprite": "icons/png/sprite/4x/roll.target.png",
+          "schematic": "icons/png/schematic/4x/roll.target.png"
+        }
+      }
+    },
+    {
+      "id": "roll.success",
+      "category": "roll",
+      "name": "SUCCESS",
+      "depicts": "Check mark",
+      "use": "Outcome: SUCCESS",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.success.svg",
+          "sprite": "icons/svg/sprite/roll.success.svg",
+          "schematic": "icons/svg/schematic/roll.success.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.success.png",
+          "sprite": "icons/png/sprite/1x/roll.success.png",
+          "schematic": "icons/png/schematic/1x/roll.success.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.success.png",
+          "sprite": "icons/png/sprite/4x/roll.success.png",
+          "schematic": "icons/png/schematic/4x/roll.success.png"
+        }
+      }
+    },
+    {
+      "id": "roll.failure",
+      "category": "roll",
+      "name": "FAILURE",
+      "depicts": "X in a box",
+      "use": "Outcome: FAILURE",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.failure.svg",
+          "sprite": "icons/svg/sprite/roll.failure.svg",
+          "schematic": "icons/svg/schematic/roll.failure.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.failure.png",
+          "sprite": "icons/png/sprite/1x/roll.failure.png",
+          "schematic": "icons/png/schematic/1x/roll.failure.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.failure.png",
+          "sprite": "icons/png/sprite/4x/roll.failure.png",
+          "schematic": "icons/png/schematic/4x/roll.failure.png"
+        }
+      }
+    },
+    {
+      "id": "roll.crit_success",
+      "category": "roll",
+      "name": "CRIT SUCCESS",
+      "depicts": "Eight-point star",
+      "use": "Outcome: CRIT SUCCESS",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.crit_success.svg",
+          "sprite": "icons/svg/sprite/roll.crit_success.svg",
+          "schematic": "icons/svg/schematic/roll.crit_success.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.crit_success.png",
+          "sprite": "icons/png/sprite/1x/roll.crit_success.png",
+          "schematic": "icons/png/schematic/1x/roll.crit_success.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.crit_success.png",
+          "sprite": "icons/png/sprite/4x/roll.crit_success.png",
+          "schematic": "icons/png/schematic/4x/roll.crit_success.png"
+        }
+      }
+    },
+    {
+      "id": "roll.crit_failure",
+      "category": "roll",
+      "name": "CRIT FAILURE",
+      "depicts": "Double down chevron in a box",
+      "use": "Outcome: CRIT FAILURE",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.crit_failure.svg",
+          "sprite": "icons/svg/sprite/roll.crit_failure.svg",
+          "schematic": "icons/svg/schematic/roll.crit_failure.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.crit_failure.png",
+          "sprite": "icons/png/sprite/1x/roll.crit_failure.png",
+          "schematic": "icons/png/schematic/1x/roll.crit_failure.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.crit_failure.png",
+          "sprite": "icons/png/sprite/4x/roll.crit_failure.png",
+          "schematic": "icons/png/schematic/4x/roll.crit_failure.png"
+        }
+      }
+    },
+    {
+      "id": "roll.hidden",
+      "category": "roll",
+      "name": "HIDDEN ROLL",
+      "depicts": "Eye struck through",
+      "use": "Warden HIDDEN roll toggle; hidden rolls in feed (grey)",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.hidden.svg",
+          "sprite": "icons/svg/sprite/roll.hidden.svg",
+          "schematic": "icons/svg/schematic/roll.hidden.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.hidden.png",
+          "sprite": "icons/png/sprite/1x/roll.hidden.png",
+          "schematic": "icons/png/schematic/1x/roll.hidden.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.hidden.png",
+          "sprite": "icons/png/sprite/4x/roll.hidden.png",
+          "schematic": "icons/png/schematic/4x/roll.hidden.png"
+        }
+      }
+    },
+    {
+      "id": "roll.open",
+      "category": "roll",
+      "name": "OPEN ROLL",
+      "depicts": "Open eye",
+      "use": "Warden OPEN roll toggle (visible to table)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.open.svg",
+          "sprite": "icons/svg/sprite/roll.open.svg",
+          "schematic": "icons/svg/schematic/roll.open.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.open.png",
+          "sprite": "icons/png/sprite/1x/roll.open.png",
+          "schematic": "icons/png/schematic/1x/roll.open.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.open.png",
+          "sprite": "icons/png/sprite/4x/roll.open.png",
+          "schematic": "icons/png/schematic/4x/roll.open.png"
+        }
+      }
+    },
+    {
+      "id": "roll.demand",
+      "category": "roll",
+      "name": "DEMAND ROLL",
+      "depicts": "Die with an exclamation mark",
+      "use": "Warden DEMAND a roll composer; demand takeover on crew",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.demand.svg",
+          "sprite": "icons/svg/sprite/roll.demand.svg",
+          "schematic": "icons/svg/schematic/roll.demand.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.demand.png",
+          "sprite": "icons/png/sprite/1x/roll.demand.png",
+          "schematic": "icons/png/schematic/1x/roll.demand.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.demand.png",
+          "sprite": "icons/png/sprite/4x/roll.demand.png",
+          "schematic": "icons/png/schematic/4x/roll.demand.png"
+        }
+      }
+    },
+    {
+      "id": "roll.panic",
+      "category": "roll",
+      "name": "PANIC CHECK",
+      "depicts": "Warning triangle with !",
+      "use": "PANIC check, panic takeover, prompt queue kind \"panic due\"",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.panic.svg",
+          "sprite": "icons/svg/sprite/roll.panic.svg",
+          "schematic": "icons/svg/schematic/roll.panic.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.panic.png",
+          "sprite": "icons/png/sprite/1x/roll.panic.png",
+          "schematic": "icons/png/schematic/1x/roll.panic.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.panic.png",
+          "sprite": "icons/png/sprite/4x/roll.panic.png",
+          "schematic": "icons/png/schematic/4x/roll.panic.png"
+        }
+      }
+    },
+    {
+      "id": "roll.rest",
+      "category": "roll",
+      "name": "REST SAVE",
+      "depicts": "Crescent moon",
+      "use": "Rest Save action",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/roll.rest.svg",
+          "sprite": "icons/svg/sprite/roll.rest.svg",
+          "schematic": "icons/svg/schematic/roll.rest.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/roll.rest.png",
+          "sprite": "icons/png/sprite/1x/roll.rest.png",
+          "schematic": "icons/png/schematic/1x/roll.rest.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/roll.rest.png",
+          "sprite": "icons/png/sprite/4x/roll.rest.png",
+          "schematic": "icons/png/schematic/4x/roll.rest.png"
+        }
+      }
+    },
+    {
+      "id": "stat.strength",
+      "category": "stat",
+      "name": "STRENGTH",
+      "depicts": "Dumbbell",
+      "use": "Strength stat",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/stat.strength.svg",
+          "sprite": "icons/svg/sprite/stat.strength.svg",
+          "schematic": "icons/svg/schematic/stat.strength.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/stat.strength.png",
+          "sprite": "icons/png/sprite/1x/stat.strength.png",
+          "schematic": "icons/png/schematic/1x/stat.strength.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/stat.strength.png",
+          "sprite": "icons/png/sprite/4x/stat.strength.png",
+          "schematic": "icons/png/schematic/4x/stat.strength.png"
+        }
+      }
+    },
+    {
+      "id": "stat.speed",
+      "category": "stat",
+      "name": "SPEED",
+      "depicts": "Double chevron right",
+      "use": "Speed stat",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/stat.speed.svg",
+          "sprite": "icons/svg/sprite/stat.speed.svg",
+          "schematic": "icons/svg/schematic/stat.speed.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/stat.speed.png",
+          "sprite": "icons/png/sprite/1x/stat.speed.png",
+          "schematic": "icons/png/schematic/1x/stat.speed.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/stat.speed.png",
+          "sprite": "icons/png/sprite/4x/stat.speed.png",
+          "schematic": "icons/png/schematic/4x/stat.speed.png"
+        }
+      }
+    },
+    {
+      "id": "stat.intellect",
+      "category": "stat",
+      "name": "INTELLECT",
+      "depicts": "Light bulb",
+      "use": "Intellect stat",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/stat.intellect.svg",
+          "sprite": "icons/svg/sprite/stat.intellect.svg",
+          "schematic": "icons/svg/schematic/stat.intellect.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/stat.intellect.png",
+          "sprite": "icons/png/sprite/1x/stat.intellect.png",
+          "schematic": "icons/png/schematic/1x/stat.intellect.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/stat.intellect.png",
+          "sprite": "icons/png/sprite/4x/stat.intellect.png",
+          "schematic": "icons/png/schematic/4x/stat.intellect.png"
+        }
+      }
+    },
+    {
+      "id": "stat.combat",
+      "category": "stat",
+      "name": "COMBAT",
+      "depicts": "Crossed blades",
+      "use": "Combat stat",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/stat.combat.svg",
+          "sprite": "icons/svg/sprite/stat.combat.svg",
+          "schematic": "icons/svg/schematic/stat.combat.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/stat.combat.png",
+          "sprite": "icons/png/sprite/1x/stat.combat.png",
+          "schematic": "icons/png/schematic/1x/stat.combat.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/stat.combat.png",
+          "sprite": "icons/png/sprite/4x/stat.combat.png",
+          "schematic": "icons/png/schematic/4x/stat.combat.png"
+        }
+      }
+    },
+    {
+      "id": "save.sanity",
+      "category": "stat",
+      "name": "SANITY SAVE",
+      "depicts": "Head with an inner circle",
+      "use": "Sanity save",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/save.sanity.svg",
+          "sprite": "icons/svg/sprite/save.sanity.svg",
+          "schematic": "icons/svg/schematic/save.sanity.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/save.sanity.png",
+          "sprite": "icons/png/sprite/1x/save.sanity.png",
+          "schematic": "icons/png/schematic/1x/save.sanity.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/save.sanity.png",
+          "sprite": "icons/png/sprite/4x/save.sanity.png",
+          "schematic": "icons/png/schematic/4x/save.sanity.png"
+        }
+      }
+    },
+    {
+      "id": "save.fear",
+      "category": "stat",
+      "name": "FEAR SAVE",
+      "depicts": "Ghost",
+      "use": "Fear save",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/save.fear.svg",
+          "sprite": "icons/svg/sprite/save.fear.svg",
+          "schematic": "icons/svg/schematic/save.fear.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/save.fear.png",
+          "sprite": "icons/png/sprite/1x/save.fear.png",
+          "schematic": "icons/png/schematic/1x/save.fear.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/save.fear.png",
+          "sprite": "icons/png/sprite/4x/save.fear.png",
+          "schematic": "icons/png/schematic/4x/save.fear.png"
+        }
+      }
+    },
+    {
+      "id": "save.body",
+      "category": "stat",
+      "name": "BODY SAVE",
+      "depicts": "Virus / pathogen with spikes",
+      "use": "Body save (disease, poison, hunger)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/save.body.svg",
+          "sprite": "icons/svg/sprite/save.body.svg",
+          "schematic": "icons/svg/schematic/save.body.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/save.body.png",
+          "sprite": "icons/png/sprite/1x/save.body.png",
+          "schematic": "icons/png/schematic/1x/save.body.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/save.body.png",
+          "sprite": "icons/png/sprite/4x/save.body.png",
+          "schematic": "icons/png/schematic/4x/save.body.png"
+        }
+      }
+    },
+    {
+      "id": "cls.marine",
+      "category": "cls",
+      "name": "MARINE",
+      "depicts": "Combat helmet with visor",
+      "use": "Class badge: Marine",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/cls.marine.svg",
+          "sprite": "icons/svg/sprite/cls.marine.svg",
+          "schematic": "icons/svg/schematic/cls.marine.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/cls.marine.png",
+          "sprite": "icons/png/sprite/1x/cls.marine.png",
+          "schematic": "icons/png/schematic/1x/cls.marine.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/cls.marine.png",
+          "sprite": "icons/png/sprite/4x/cls.marine.png",
+          "schematic": "icons/png/schematic/4x/cls.marine.png"
+        }
+      }
+    },
+    {
+      "id": "cls.android",
+      "category": "cls",
+      "name": "ANDROID",
+      "depicts": "Robot head with antenna",
+      "use": "Class badge: Android",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/cls.android.svg",
+          "sprite": "icons/svg/sprite/cls.android.svg",
+          "schematic": "icons/svg/schematic/cls.android.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/cls.android.png",
+          "sprite": "icons/png/sprite/1x/cls.android.png",
+          "schematic": "icons/png/schematic/1x/cls.android.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/cls.android.png",
+          "sprite": "icons/png/sprite/4x/cls.android.png",
+          "schematic": "icons/png/schematic/4x/cls.android.png"
+        }
+      }
+    },
+    {
+      "id": "cls.scientist",
+      "category": "cls",
+      "name": "SCIENTIST",
+      "depicts": "Lab flask",
+      "use": "Class badge: Scientist",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/cls.scientist.svg",
+          "sprite": "icons/svg/sprite/cls.scientist.svg",
+          "schematic": "icons/svg/schematic/cls.scientist.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/cls.scientist.png",
+          "sprite": "icons/png/sprite/1x/cls.scientist.png",
+          "schematic": "icons/png/schematic/1x/cls.scientist.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/cls.scientist.png",
+          "sprite": "icons/png/sprite/4x/cls.scientist.png",
+          "schematic": "icons/png/schematic/4x/cls.scientist.png"
+        }
+      }
+    },
+    {
+      "id": "cls.teamster",
+      "category": "cls",
+      "name": "TEAMSTER",
+      "depicts": "Wrench",
+      "use": "Class badge: Teamster",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/cls.teamster.svg",
+          "sprite": "icons/svg/sprite/cls.teamster.svg",
+          "schematic": "icons/svg/schematic/cls.teamster.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/cls.teamster.png",
+          "sprite": "icons/png/sprite/1x/cls.teamster.png",
+          "schematic": "icons/png/schematic/1x/cls.teamster.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/cls.teamster.png",
+          "sprite": "icons/png/sprite/4x/cls.teamster.png",
+          "schematic": "icons/png/schematic/4x/cls.teamster.png"
+        }
+      }
+    },
+    {
+      "id": "item.pistol",
+      "category": "item",
+      "name": "PISTOL",
+      "depicts": "Handgun, muzzle right",
+      "use": "Sidearm weapons in loadout; FIRE",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.pistol.svg",
+          "sprite": "icons/svg/sprite/item.pistol.svg",
+          "schematic": "icons/svg/schematic/item.pistol.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.pistol.png",
+          "sprite": "icons/png/sprite/1x/item.pistol.png",
+          "schematic": "icons/png/schematic/1x/item.pistol.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.pistol.png",
+          "sprite": "icons/png/sprite/4x/item.pistol.png",
+          "schematic": "icons/png/schematic/4x/item.pistol.png"
+        }
+      }
+    },
+    {
+      "id": "item.rifle",
+      "category": "item",
+      "name": "RIFLE",
+      "depicts": "Long gun with scope, muzzle right",
+      "use": "Rifles / long guns in loadout",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.rifle.svg",
+          "sprite": "icons/svg/sprite/item.rifle.svg",
+          "schematic": "icons/svg/schematic/item.rifle.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.rifle.png",
+          "sprite": "icons/png/sprite/1x/item.rifle.png",
+          "schematic": "icons/png/schematic/1x/item.rifle.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.rifle.png",
+          "sprite": "icons/png/sprite/4x/item.rifle.png",
+          "schematic": "icons/png/schematic/4x/item.rifle.png"
+        }
+      }
+    },
+    {
+      "id": "item.knife",
+      "category": "item",
+      "name": "KNIFE",
+      "depicts": "Blade with guard, diagonal",
+      "use": "Melee weapons; USE",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.knife.svg",
+          "sprite": "icons/svg/sprite/item.knife.svg",
+          "schematic": "icons/svg/schematic/item.knife.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.knife.png",
+          "sprite": "icons/png/sprite/1x/item.knife.png",
+          "schematic": "icons/png/schematic/1x/item.knife.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.knife.png",
+          "sprite": "icons/png/sprite/4x/item.knife.png",
+          "schematic": "icons/png/schematic/4x/item.knife.png"
+        }
+      }
+    },
+    {
+      "id": "item.grenade",
+      "category": "item",
+      "name": "GRENADE",
+      "depicts": "Round grenade with cap",
+      "use": "Explosives in loadout",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.grenade.svg",
+          "sprite": "icons/svg/sprite/item.grenade.svg",
+          "schematic": "icons/svg/schematic/item.grenade.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.grenade.png",
+          "sprite": "icons/png/sprite/1x/item.grenade.png",
+          "schematic": "icons/png/schematic/1x/item.grenade.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.grenade.png",
+          "sprite": "icons/png/sprite/4x/item.grenade.png",
+          "schematic": "icons/png/schematic/4x/item.grenade.png"
+        }
+      }
+    },
+    {
+      "id": "item.magazine",
+      "category": "item",
+      "name": "MAGAZINE",
+      "depicts": "Ammo magazine with a round on top",
+      "use": "Shots / spare magazines count",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.magazine.svg",
+          "sprite": "icons/svg/sprite/item.magazine.svg",
+          "schematic": "icons/svg/schematic/item.magazine.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.magazine.png",
+          "sprite": "icons/png/sprite/1x/item.magazine.png",
+          "schematic": "icons/png/schematic/1x/item.magazine.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.magazine.png",
+          "sprite": "icons/png/sprite/4x/item.magazine.png",
+          "schematic": "icons/png/schematic/4x/item.magazine.png"
+        }
+      }
+    },
+    {
+      "id": "item.medkit",
+      "category": "item",
+      "name": "MEDKIT",
+      "depicts": "Case with a cross",
+      "use": "Medical items; manual recovery actions",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.medkit.svg",
+          "sprite": "icons/svg/sprite/item.medkit.svg",
+          "schematic": "icons/svg/schematic/item.medkit.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.medkit.png",
+          "sprite": "icons/png/sprite/1x/item.medkit.png",
+          "schematic": "icons/png/schematic/1x/item.medkit.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.medkit.png",
+          "sprite": "icons/png/sprite/4x/item.medkit.png",
+          "schematic": "icons/png/schematic/4x/item.medkit.png"
+        }
+      }
+    },
+    {
+      "id": "item.stim",
+      "category": "item",
+      "name": "STIM / DRUG",
+      "depicts": "Syringe",
+      "use": "Drugs and stims in inventory",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.stim.svg",
+          "sprite": "icons/svg/sprite/item.stim.svg",
+          "schematic": "icons/svg/schematic/item.stim.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.stim.png",
+          "sprite": "icons/png/sprite/1x/item.stim.png",
+          "schematic": "icons/png/schematic/1x/item.stim.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.stim.png",
+          "sprite": "icons/png/sprite/4x/item.stim.png",
+          "schematic": "icons/png/schematic/4x/item.stim.png"
+        }
+      }
+    },
+    {
+      "id": "item.flashlight",
+      "category": "item",
+      "name": "FLASHLIGHT",
+      "depicts": "Torch with light rays",
+      "use": "Lights / tools in inventory",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.flashlight.svg",
+          "sprite": "icons/svg/sprite/item.flashlight.svg",
+          "schematic": "icons/svg/schematic/item.flashlight.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.flashlight.png",
+          "sprite": "icons/png/sprite/1x/item.flashlight.png",
+          "schematic": "icons/png/schematic/1x/item.flashlight.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.flashlight.png",
+          "sprite": "icons/png/sprite/4x/item.flashlight.png",
+          "schematic": "icons/png/schematic/4x/item.flashlight.png"
+        }
+      }
+    },
+    {
+      "id": "item.motion_tracker",
+      "category": "item",
+      "name": "MOTION TRACKER",
+      "depicts": "Screen with range arcs and a blip",
+      "use": "Motion tracker items; token ping",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.motion_tracker.svg",
+          "sprite": "icons/svg/sprite/item.motion_tracker.svg",
+          "schematic": "icons/svg/schematic/item.motion_tracker.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.motion_tracker.png",
+          "sprite": "icons/png/sprite/1x/item.motion_tracker.png",
+          "schematic": "icons/png/schematic/1x/item.motion_tracker.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.motion_tracker.png",
+          "sprite": "icons/png/sprite/4x/item.motion_tracker.png",
+          "schematic": "icons/png/schematic/4x/item.motion_tracker.png"
+        }
+      }
+    },
+    {
+      "id": "item.armor_vest",
+      "category": "item",
+      "name": "ARMOR VEST",
+      "depicts": "Plated vest",
+      "use": "Armor items in loadout",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.armor_vest.svg",
+          "sprite": "icons/svg/sprite/item.armor_vest.svg",
+          "schematic": "icons/svg/schematic/item.armor_vest.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.armor_vest.png",
+          "sprite": "icons/png/sprite/1x/item.armor_vest.png",
+          "schematic": "icons/png/schematic/1x/item.armor_vest.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.armor_vest.png",
+          "sprite": "icons/png/sprite/4x/item.armor_vest.png",
+          "schematic": "icons/png/schematic/4x/item.armor_vest.png"
+        }
+      }
+    },
+    {
+      "id": "item.keycard",
+      "category": "item",
+      "name": "KEYCARD",
+      "depicts": "Card with a chip",
+      "use": "Keycards / access items in inventory",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.keycard.svg",
+          "sprite": "icons/svg/sprite/item.keycard.svg",
+          "schematic": "icons/svg/schematic/item.keycard.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.keycard.png",
+          "sprite": "icons/png/sprite/1x/item.keycard.png",
+          "schematic": "icons/png/schematic/1x/item.keycard.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.keycard.png",
+          "sprite": "icons/png/sprite/4x/item.keycard.png",
+          "schematic": "icons/png/schematic/4x/item.keycard.png"
+        }
+      }
+    },
+    {
+      "id": "item.crate",
+      "category": "item",
+      "name": "INVENTORY",
+      "depicts": "Supply crate",
+      "use": "Inventory list header; generic item fallback",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.crate.svg",
+          "sprite": "icons/svg/sprite/item.crate.svg",
+          "schematic": "icons/svg/schematic/item.crate.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.crate.png",
+          "sprite": "icons/png/sprite/1x/item.crate.png",
+          "schematic": "icons/png/schematic/1x/item.crate.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.crate.png",
+          "sprite": "icons/png/sprite/4x/item.crate.png",
+          "schematic": "icons/png/schematic/4x/item.crate.png"
+        }
+      }
+    },
+    {
+      "id": "item.credits",
+      "category": "item",
+      "name": "CREDITS",
+      "depicts": "Coin marked C",
+      "use": "Credits readout (e.g. 2.5KCR)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.credits.svg",
+          "sprite": "icons/svg/sprite/item.credits.svg",
+          "schematic": "icons/svg/schematic/item.credits.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.credits.png",
+          "sprite": "icons/png/sprite/1x/item.credits.png",
+          "schematic": "icons/png/schematic/1x/item.credits.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.credits.png",
+          "sprite": "icons/png/sprite/4x/item.credits.png",
+          "schematic": "icons/png/schematic/4x/item.credits.png"
+        }
+      }
+    },
+    {
+      "id": "item.trinket",
+      "category": "item",
+      "name": "TRINKET",
+      "depicts": "Cut gem",
+      "use": "Trinket slot on crew file",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.trinket.svg",
+          "sprite": "icons/svg/sprite/item.trinket.svg",
+          "schematic": "icons/svg/schematic/item.trinket.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.trinket.png",
+          "sprite": "icons/png/sprite/1x/item.trinket.png",
+          "schematic": "icons/png/schematic/1x/item.trinket.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.trinket.png",
+          "sprite": "icons/png/sprite/4x/item.trinket.png",
+          "schematic": "icons/png/schematic/4x/item.trinket.png"
+        }
+      }
+    },
+    {
+      "id": "item.patch",
+      "category": "item",
+      "name": "PATCH",
+      "depicts": "Stitched cloth patch",
+      "use": "Patch slot on crew file",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/item.patch.svg",
+          "sprite": "icons/svg/sprite/item.patch.svg",
+          "schematic": "icons/svg/schematic/item.patch.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/item.patch.png",
+          "sprite": "icons/png/sprite/1x/item.patch.png",
+          "schematic": "icons/png/schematic/1x/item.patch.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/item.patch.png",
+          "sprite": "icons/png/sprite/4x/item.patch.png",
+          "schematic": "icons/png/schematic/4x/item.patch.png"
+        }
+      }
+    },
+    {
+      "id": "map.token_crew",
+      "category": "map",
+      "name": "TOKEN: CREW",
+      "depicts": "Circle with a person",
+      "use": "Crew token on the map (kind crew, green)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.token_crew.svg",
+          "sprite": "icons/svg/sprite/map.token_crew.svg",
+          "schematic": "icons/svg/schematic/map.token_crew.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.token_crew.png",
+          "sprite": "icons/png/sprite/1x/map.token_crew.png",
+          "schematic": "icons/png/schematic/1x/map.token_crew.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.token_crew.png",
+          "sprite": "icons/png/sprite/4x/map.token_crew.png",
+          "schematic": "icons/png/schematic/4x/map.token_crew.png"
+        }
+      }
+    },
+    {
+      "id": "map.token_self",
+      "category": "map",
+      "name": "TOKEN: YOU",
+      "depicts": "Person token inside corner brackets",
+      "use": "Your own token, highlighted on NAV",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.token_self.svg",
+          "sprite": "icons/svg/sprite/map.token_self.svg",
+          "schematic": "icons/svg/schematic/map.token_self.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.token_self.png",
+          "sprite": "icons/png/sprite/1x/map.token_self.png",
+          "schematic": "icons/png/schematic/1x/map.token_self.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.token_self.png",
+          "sprite": "icons/png/sprite/4x/map.token_self.png",
+          "schematic": "icons/png/schematic/4x/map.token_self.png"
+        }
+      }
+    },
+    {
+      "id": "map.token_npc",
+      "category": "map",
+      "name": "TOKEN: NPC",
+      "depicts": "Diamond",
+      "use": "NPC token (kind npc, amber)",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.token_npc.svg",
+          "sprite": "icons/svg/sprite/map.token_npc.svg",
+          "schematic": "icons/svg/schematic/map.token_npc.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.token_npc.png",
+          "sprite": "icons/png/sprite/1x/map.token_npc.png",
+          "schematic": "icons/png/schematic/1x/map.token_npc.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.token_npc.png",
+          "sprite": "icons/png/sprite/4x/map.token_npc.png",
+          "schematic": "icons/png/schematic/4x/map.token_npc.png"
+        }
+      }
+    },
+    {
+      "id": "map.token_monster",
+      "category": "map",
+      "name": "TOKEN: MONSTER",
+      "depicts": "Triangle with an eye",
+      "use": "Monster token (kind monster, red); never shown to players while hidden",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.token_monster.svg",
+          "sprite": "icons/svg/sprite/map.token_monster.svg",
+          "schematic": "icons/svg/schematic/map.token_monster.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.token_monster.png",
+          "sprite": "icons/png/sprite/1x/map.token_monster.png",
+          "schematic": "icons/png/schematic/1x/map.token_monster.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.token_monster.png",
+          "sprite": "icons/png/sprite/4x/map.token_monster.png",
+          "schematic": "icons/png/schematic/4x/map.token_monster.png"
+        }
+      }
+    },
+    {
+      "id": "map.token_prop",
+      "category": "map",
+      "name": "TOKEN: PROP",
+      "depicts": "Nested squares",
+      "use": "Prop token (kind prop, grey)",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.token_prop.svg",
+          "sprite": "icons/svg/sprite/map.token_prop.svg",
+          "schematic": "icons/svg/schematic/map.token_prop.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.token_prop.png",
+          "sprite": "icons/png/sprite/1x/map.token_prop.png",
+          "schematic": "icons/png/schematic/1x/map.token_prop.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.token_prop.png",
+          "sprite": "icons/png/sprite/4x/map.token_prop.png",
+          "schematic": "icons/png/schematic/4x/map.token_prop.png"
+        }
+      }
+    },
+    {
+      "id": "map.zone",
+      "category": "map",
+      "name": "ZONE",
+      "depicts": "Polygon with vertex handles",
+      "use": "Zone editor: trace, edit points",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.zone.svg",
+          "sprite": "icons/svg/sprite/map.zone.svg",
+          "schematic": "icons/svg/schematic/map.zone.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.zone.png",
+          "sprite": "icons/png/sprite/1x/map.zone.png",
+          "schematic": "icons/png/schematic/1x/map.zone.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.zone.png",
+          "sprite": "icons/png/sprite/4x/map.zone.png",
+          "schematic": "icons/png/schematic/4x/map.zone.png"
+        }
+      }
+    },
+    {
+      "id": "map.reveal",
+      "category": "map",
+      "name": "REVEAL ZONE",
+      "depicts": "Box half fogged with an arrow out",
+      "use": "Reveal a zone (single or bulk)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.reveal.svg",
+          "sprite": "icons/svg/sprite/map.reveal.svg",
+          "schematic": "icons/svg/schematic/map.reveal.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.reveal.png",
+          "sprite": "icons/png/sprite/1x/map.reveal.png",
+          "schematic": "icons/png/schematic/1x/map.reveal.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.reveal.png",
+          "sprite": "icons/png/sprite/4x/map.reveal.png",
+          "schematic": "icons/png/schematic/4x/map.reveal.png"
+        }
+      }
+    },
+    {
+      "id": "map.hide",
+      "category": "map",
+      "name": "HIDE ZONE",
+      "depicts": "Box fully fogged",
+      "use": "Hide a zone (single or bulk)",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.hide.svg",
+          "sprite": "icons/svg/sprite/map.hide.svg",
+          "schematic": "icons/svg/schematic/map.hide.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.hide.png",
+          "sprite": "icons/png/sprite/1x/map.hide.png",
+          "schematic": "icons/png/schematic/1x/map.hide.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.hide.png",
+          "sprite": "icons/png/sprite/4x/map.hide.png",
+          "schematic": "icons/png/schematic/4x/map.hide.png"
+        }
+      }
+    },
+    {
+      "id": "map.fog",
+      "category": "map",
+      "name": "FOG OF WAR",
+      "depicts": "Cloud over haze lines",
+      "use": "Fog of war indicator / legend",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.fog.svg",
+          "sprite": "icons/svg/sprite/map.fog.svg",
+          "schematic": "icons/svg/schematic/map.fog.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.fog.png",
+          "sprite": "icons/png/sprite/1x/map.fog.png",
+          "schematic": "icons/png/schematic/1x/map.fog.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.fog.png",
+          "sprite": "icons/png/sprite/4x/map.fog.png",
+          "schematic": "icons/png/schematic/4x/map.fog.png"
+        }
+      }
+    },
+    {
+      "id": "map.ruler",
+      "category": "map",
+      "name": "RULER",
+      "depicts": "Ruler with ticks",
+      "use": "Tap-drag ruler (metres + range band)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.ruler.svg",
+          "sprite": "icons/svg/sprite/map.ruler.svg",
+          "schematic": "icons/svg/schematic/map.ruler.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.ruler.png",
+          "sprite": "icons/png/sprite/1x/map.ruler.png",
+          "schematic": "icons/png/schematic/1x/map.ruler.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.ruler.png",
+          "sprite": "icons/png/sprite/4x/map.ruler.png",
+          "schematic": "icons/png/schematic/4x/map.ruler.png"
+        }
+      }
+    },
+    {
+      "id": "map.range",
+      "category": "map",
+      "name": "RANGE BAND",
+      "depicts": "Concentric rings",
+      "use": "Range bands (Adjacent / Close / Long / Extreme)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.range.svg",
+          "sprite": "icons/svg/sprite/map.range.svg",
+          "schematic": "icons/svg/schematic/map.range.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.range.png",
+          "sprite": "icons/png/sprite/1x/map.range.png",
+          "schematic": "icons/png/schematic/1x/map.range.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.range.png",
+          "sprite": "icons/png/sprite/4x/map.range.png",
+          "schematic": "icons/png/schematic/4x/map.range.png"
+        }
+      }
+    },
+    {
+      "id": "map.zoom_in",
+      "category": "map",
+      "name": "ZOOM IN",
+      "depicts": "Magnifier with plus",
+      "use": "Zoom in (1x-4x)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.zoom_in.svg",
+          "sprite": "icons/svg/sprite/map.zoom_in.svg",
+          "schematic": "icons/svg/schematic/map.zoom_in.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.zoom_in.png",
+          "sprite": "icons/png/sprite/1x/map.zoom_in.png",
+          "schematic": "icons/png/schematic/1x/map.zoom_in.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.zoom_in.png",
+          "sprite": "icons/png/sprite/4x/map.zoom_in.png",
+          "schematic": "icons/png/schematic/4x/map.zoom_in.png"
+        }
+      }
+    },
+    {
+      "id": "map.zoom_out",
+      "category": "map",
+      "name": "ZOOM OUT",
+      "depicts": "Magnifier with minus",
+      "use": "Zoom out",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.zoom_out.svg",
+          "sprite": "icons/svg/sprite/map.zoom_out.svg",
+          "schematic": "icons/svg/schematic/map.zoom_out.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.zoom_out.png",
+          "sprite": "icons/png/sprite/1x/map.zoom_out.png",
+          "schematic": "icons/png/schematic/1x/map.zoom_out.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.zoom_out.png",
+          "sprite": "icons/png/sprite/4x/map.zoom_out.png",
+          "schematic": "icons/png/schematic/4x/map.zoom_out.png"
+        }
+      }
+    },
+    {
+      "id": "map.recenter",
+      "category": "map",
+      "name": "RECENTER",
+      "depicts": "Square with crosshair ticks",
+      "use": "Recenter the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.recenter.svg",
+          "sprite": "icons/svg/sprite/map.recenter.svg",
+          "schematic": "icons/svg/schematic/map.recenter.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.recenter.png",
+          "sprite": "icons/png/sprite/1x/map.recenter.png",
+          "schematic": "icons/png/schematic/1x/map.recenter.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.recenter.png",
+          "sprite": "icons/png/sprite/4x/map.recenter.png",
+          "schematic": "icons/png/schematic/4x/map.recenter.png"
+        }
+      }
+    },
+    {
+      "id": "map.grid",
+      "category": "map",
+      "name": "GRID",
+      "depicts": "3x3 grid",
+      "use": "Grid scale settings, snap to grid",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.grid.svg",
+          "sprite": "icons/svg/sprite/map.grid.svg",
+          "schematic": "icons/svg/schematic/map.grid.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.grid.png",
+          "sprite": "icons/png/sprite/1x/map.grid.png",
+          "schematic": "icons/png/schematic/1x/map.grid.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.grid.png",
+          "sprite": "icons/png/sprite/4x/map.grid.png",
+          "schematic": "icons/png/schematic/4x/map.grid.png"
+        }
+      }
+    },
+    {
+      "id": "map.deck",
+      "category": "map",
+      "name": "DECKPLAN",
+      "depicts": "Three stacked layers",
+      "use": "Deckplan list / active deck",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/map.deck.svg",
+          "sprite": "icons/svg/sprite/map.deck.svg",
+          "schematic": "icons/svg/schematic/map.deck.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/map.deck.png",
+          "sprite": "icons/png/sprite/1x/map.deck.png",
+          "schematic": "icons/png/schematic/1x/map.deck.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/map.deck.png",
+          "sprite": "icons/png/sprite/4x/map.deck.png",
+          "schematic": "icons/png/schematic/4x/map.deck.png"
+        }
+      }
+    },
+    {
+      "id": "evt.alarm",
+      "category": "evt",
+      "name": "ALARM",
+      "depicts": "Bell",
+      "use": "Alarm event preset",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.alarm.svg",
+          "sprite": "icons/svg/sprite/evt.alarm.svg",
+          "schematic": "icons/svg/schematic/evt.alarm.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.alarm.png",
+          "sprite": "icons/png/sprite/1x/evt.alarm.png",
+          "schematic": "icons/png/schematic/1x/evt.alarm.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.alarm.png",
+          "sprite": "icons/png/sprite/4x/evt.alarm.png",
+          "schematic": "icons/png/schematic/4x/evt.alarm.png"
+        }
+      }
+    },
+    {
+      "id": "evt.hull_breach",
+      "category": "evt",
+      "name": "HULL BREACH",
+      "depicts": "Cracked wall panel",
+      "use": "Hull breach event preset",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.hull_breach.svg",
+          "sprite": "icons/svg/sprite/evt.hull_breach.svg",
+          "schematic": "icons/svg/schematic/evt.hull_breach.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.hull_breach.png",
+          "sprite": "icons/png/sprite/1x/evt.hull_breach.png",
+          "schematic": "icons/png/schematic/1x/evt.hull_breach.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.hull_breach.png",
+          "sprite": "icons/png/sprite/4x/evt.hull_breach.png",
+          "schematic": "icons/png/schematic/4x/evt.hull_breach.png"
+        }
+      }
+    },
+    {
+      "id": "evt.decompression",
+      "category": "evt",
+      "name": "DECOMPRESSION",
+      "depicts": "Box with arrows blowing out to corners",
+      "use": "Decompression event preset",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.decompression.svg",
+          "sprite": "icons/svg/sprite/evt.decompression.svg",
+          "schematic": "icons/svg/schematic/evt.decompression.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.decompression.png",
+          "sprite": "icons/png/sprite/1x/evt.decompression.png",
+          "schematic": "icons/png/schematic/1x/evt.decompression.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.decompression.png",
+          "sprite": "icons/png/sprite/4x/evt.decompression.png",
+          "schematic": "icons/png/schematic/4x/evt.decompression.png"
+        }
+      }
+    },
+    {
+      "id": "evt.power_loss",
+      "category": "evt",
+      "name": "POWER LOSS",
+      "depicts": "Lightning bolt struck through",
+      "use": "Power loss event preset",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.power_loss.svg",
+          "sprite": "icons/svg/sprite/evt.power_loss.svg",
+          "schematic": "icons/svg/schematic/evt.power_loss.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.power_loss.png",
+          "sprite": "icons/png/sprite/1x/evt.power_loss.png",
+          "schematic": "icons/png/schematic/1x/evt.power_loss.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.power_loss.png",
+          "sprite": "icons/png/sprite/4x/evt.power_loss.png",
+          "schematic": "icons/png/schematic/4x/evt.power_loss.png"
+        }
+      }
+    },
+    {
+      "id": "evt.distress",
+      "category": "evt",
+      "name": "DISTRESS",
+      "depicts": "Transmitter tower with signal waves",
+      "use": "Distress signal event preset",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.distress.svg",
+          "sprite": "icons/svg/sprite/evt.distress.svg",
+          "schematic": "icons/svg/schematic/evt.distress.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.distress.png",
+          "sprite": "icons/png/sprite/1x/evt.distress.png",
+          "schematic": "icons/png/schematic/1x/evt.distress.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.distress.png",
+          "sprite": "icons/png/sprite/4x/evt.distress.png",
+          "schematic": "icons/png/schematic/4x/evt.distress.png"
+        }
+      }
+    },
+    {
+      "id": "evt.airlock",
+      "category": "evt",
+      "name": "AIRLOCK",
+      "depicts": "Hatch wheel in a frame",
+      "use": "Airlock event preset",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.airlock.svg",
+          "sprite": "icons/svg/sprite/evt.airlock.svg",
+          "schematic": "icons/svg/schematic/evt.airlock.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.airlock.png",
+          "sprite": "icons/png/sprite/1x/evt.airlock.png",
+          "schematic": "icons/png/schematic/1x/evt.airlock.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.airlock.png",
+          "sprite": "icons/png/sprite/4x/evt.airlock.png",
+          "schematic": "icons/png/schematic/4x/evt.airlock.png"
+        }
+      }
+    },
+    {
+      "id": "evt.takeover",
+      "category": "evt",
+      "name": "TAKEOVER",
+      "depicts": "Screen with !",
+      "use": "Takeover display mode (full-screen event)",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.takeover.svg",
+          "sprite": "icons/svg/sprite/evt.takeover.svg",
+          "schematic": "icons/svg/schematic/evt.takeover.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.takeover.png",
+          "sprite": "icons/png/sprite/1x/evt.takeover.png",
+          "schematic": "icons/png/schematic/1x/evt.takeover.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.takeover.png",
+          "sprite": "icons/png/sprite/4x/evt.takeover.png",
+          "schematic": "icons/png/schematic/4x/evt.takeover.png"
+        }
+      }
+    },
+    {
+      "id": "evt.ticker",
+      "category": "evt",
+      "name": "TICKER",
+      "depicts": "Strip with scrolling text blocks",
+      "use": "Ticker display mode (non-blocking)",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.ticker.svg",
+          "sprite": "icons/svg/sprite/evt.ticker.svg",
+          "schematic": "icons/svg/schematic/evt.ticker.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.ticker.png",
+          "sprite": "icons/png/sprite/1x/evt.ticker.png",
+          "schematic": "icons/png/schematic/1x/evt.ticker.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.ticker.png",
+          "sprite": "icons/png/sprite/4x/evt.ticker.png",
+          "schematic": "icons/png/schematic/4x/evt.ticker.png"
+        }
+      }
+    },
+    {
+      "id": "evt.broadcast",
+      "category": "evt",
+      "name": "BROADCAST",
+      "depicts": "Megaphone",
+      "use": "BROADCAST NOW; broadcast to everyone",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.broadcast.svg",
+          "sprite": "icons/svg/sprite/evt.broadcast.svg",
+          "schematic": "icons/svg/schematic/evt.broadcast.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.broadcast.png",
+          "sprite": "icons/png/sprite/1x/evt.broadcast.png",
+          "schematic": "icons/png/schematic/1x/evt.broadcast.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.broadcast.png",
+          "sprite": "icons/png/sprite/4x/evt.broadcast.png",
+          "schematic": "icons/png/schematic/4x/evt.broadcast.png"
+        }
+      }
+    },
+    {
+      "id": "evt.countdown",
+      "category": "evt",
+      "name": "COUNTDOWN",
+      "depicts": "Hourglass",
+      "use": "Countdown timers (self-destruct etc.)",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.countdown.svg",
+          "sprite": "icons/svg/sprite/evt.countdown.svg",
+          "schematic": "icons/svg/schematic/evt.countdown.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.countdown.png",
+          "sprite": "icons/png/sprite/1x/evt.countdown.png",
+          "schematic": "icons/png/schematic/1x/evt.countdown.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.countdown.png",
+          "sprite": "icons/png/sprite/4x/evt.countdown.png",
+          "schematic": "icons/png/schematic/4x/evt.countdown.png"
+        }
+      }
+    },
+    {
+      "id": "evt.round",
+      "category": "evt",
+      "name": "ENCOUNTER ROUND",
+      "depicts": "Stopwatch",
+      "use": "ENCOUNTER toggle, round counter, ADVANCE ROUND",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/evt.round.svg",
+          "sprite": "icons/svg/sprite/evt.round.svg",
+          "schematic": "icons/svg/schematic/evt.round.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/evt.round.png",
+          "sprite": "icons/png/sprite/1x/evt.round.png",
+          "schematic": "icons/png/schematic/1x/evt.round.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/evt.round.png",
+          "sprite": "icons/png/sprite/4x/evt.round.png",
+          "schematic": "icons/png/schematic/4x/evt.round.png"
+        }
+      }
+    },
+    {
+      "id": "env.o2",
+      "category": "env",
+      "name": "OXYGEN",
+      "depicts": "Gas tank with valve",
+      "use": "O2 % readout",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.o2.svg",
+          "sprite": "icons/svg/sprite/env.o2.svg",
+          "schematic": "icons/svg/schematic/env.o2.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.o2.png",
+          "sprite": "icons/png/sprite/1x/env.o2.png",
+          "schematic": "icons/png/schematic/1x/env.o2.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.o2.png",
+          "sprite": "icons/png/sprite/4x/env.o2.png",
+          "schematic": "icons/png/schematic/4x/env.o2.png"
+        }
+      }
+    },
+    {
+      "id": "env.pressure",
+      "category": "env",
+      "name": "PRESSURE",
+      "depicts": "Dial gauge with needle",
+      "use": "Pressure (kPa) readout",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.pressure.svg",
+          "sprite": "icons/svg/sprite/env.pressure.svg",
+          "schematic": "icons/svg/schematic/env.pressure.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.pressure.png",
+          "sprite": "icons/png/sprite/1x/env.pressure.png",
+          "schematic": "icons/png/schematic/1x/env.pressure.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.pressure.png",
+          "sprite": "icons/png/sprite/4x/env.pressure.png",
+          "schematic": "icons/png/schematic/4x/env.pressure.png"
+        }
+      }
+    },
+    {
+      "id": "env.temperature",
+      "category": "env",
+      "name": "TEMPERATURE",
+      "depicts": "Thermometer",
+      "use": "Temperature (°C) readout",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.temperature.svg",
+          "sprite": "icons/svg/sprite/env.temperature.svg",
+          "schematic": "icons/svg/schematic/env.temperature.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.temperature.png",
+          "sprite": "icons/png/sprite/1x/env.temperature.png",
+          "schematic": "icons/png/schematic/1x/env.temperature.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.temperature.png",
+          "sprite": "icons/png/sprite/4x/env.temperature.png",
+          "schematic": "icons/png/schematic/4x/env.temperature.png"
+        }
+      }
+    },
+    {
+      "id": "env.radiation",
+      "category": "env",
+      "name": "RADIATION",
+      "depicts": "Radiation trefoil",
+      "use": "Radiation level readout",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.radiation.svg",
+          "sprite": "icons/svg/sprite/env.radiation.svg",
+          "schematic": "icons/svg/schematic/env.radiation.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.radiation.png",
+          "sprite": "icons/png/sprite/1x/env.radiation.png",
+          "schematic": "icons/png/schematic/1x/env.radiation.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.radiation.png",
+          "sprite": "icons/png/sprite/4x/env.radiation.png",
+          "schematic": "icons/png/schematic/4x/env.radiation.png"
+        }
+      }
+    },
+    {
+      "id": "env.gravity",
+      "category": "env",
+      "name": "GRAVITY",
+      "depicts": "Down arrow onto the floor",
+      "use": "Gravity (g) readout",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.gravity.svg",
+          "sprite": "icons/svg/sprite/env.gravity.svg",
+          "schematic": "icons/svg/schematic/env.gravity.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.gravity.png",
+          "sprite": "icons/png/sprite/1x/env.gravity.png",
+          "schematic": "icons/png/schematic/1x/env.gravity.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.gravity.png",
+          "sprite": "icons/png/sprite/4x/env.gravity.png",
+          "schematic": "icons/png/schematic/4x/env.gravity.png"
+        }
+      }
+    },
+    {
+      "id": "env.atmosphere",
+      "category": "env",
+      "name": "ATMOSPHERE",
+      "depicts": "Wind lines",
+      "use": "Atmosphere readout (breathable / thin / toxic / corrosive / vacuum)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.atmosphere.svg",
+          "sprite": "icons/svg/sprite/env.atmosphere.svg",
+          "schematic": "icons/svg/schematic/env.atmosphere.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.atmosphere.png",
+          "sprite": "icons/png/sprite/1x/env.atmosphere.png",
+          "schematic": "icons/png/schematic/1x/env.atmosphere.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.atmosphere.png",
+          "sprite": "icons/png/sprite/4x/env.atmosphere.png",
+          "schematic": "icons/png/schematic/4x/env.atmosphere.png"
+        }
+      }
+    },
+    {
+      "id": "env.vacuum",
+      "category": "env",
+      "name": "VACUUM",
+      "depicts": "Broken empty circle",
+      "use": "Atmosphere state: vacuum",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.vacuum.svg",
+          "sprite": "icons/svg/sprite/env.vacuum.svg",
+          "schematic": "icons/svg/schematic/env.vacuum.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.vacuum.png",
+          "sprite": "icons/png/sprite/1x/env.vacuum.png",
+          "schematic": "icons/png/schematic/1x/env.vacuum.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.vacuum.png",
+          "sprite": "icons/png/sprite/4x/env.vacuum.png",
+          "schematic": "icons/png/schematic/4x/env.vacuum.png"
+        }
+      }
+    },
+    {
+      "id": "env.toxic",
+      "category": "env",
+      "name": "TOXIC",
+      "depicts": "Bubbles rising from a pool",
+      "use": "Atmosphere state: toxic / corrosive",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.toxic.svg",
+          "sprite": "icons/svg/sprite/env.toxic.svg",
+          "schematic": "icons/svg/schematic/env.toxic.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.toxic.png",
+          "sprite": "icons/png/sprite/1x/env.toxic.png",
+          "schematic": "icons/png/schematic/1x/env.toxic.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.toxic.png",
+          "sprite": "icons/png/sprite/4x/env.toxic.png",
+          "schematic": "icons/png/schematic/4x/env.toxic.png"
+        }
+      }
+    },
+    {
+      "id": "env.power",
+      "category": "env",
+      "name": "POWER",
+      "depicts": "Lightning bolt",
+      "use": "Power readout (main / reserve / off)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.power.svg",
+          "sprite": "icons/svg/sprite/env.power.svg",
+          "schematic": "icons/svg/schematic/env.power.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.power.png",
+          "sprite": "icons/png/sprite/1x/env.power.png",
+          "schematic": "icons/png/schematic/1x/env.power.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.power.png",
+          "sprite": "icons/png/sprite/4x/env.power.png",
+          "schematic": "icons/png/schematic/4x/env.power.png"
+        }
+      }
+    },
+    {
+      "id": "env.lights",
+      "category": "env",
+      "name": "LIGHTS",
+      "depicts": "Ceiling lamp with rays",
+      "use": "Lights readout (on / emergency / off)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/env.lights.svg",
+          "sprite": "icons/svg/sprite/env.lights.svg",
+          "schematic": "icons/svg/schematic/env.lights.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/env.lights.png",
+          "sprite": "icons/png/sprite/1x/env.lights.png",
+          "schematic": "icons/png/schematic/1x/env.lights.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/env.lights.png",
+          "sprite": "icons/png/sprite/4x/env.lights.png",
+          "schematic": "icons/png/schematic/4x/env.lights.png"
+        }
+      }
+    },
+    {
+      "id": "saf.xcard",
+      "category": "saf",
+      "name": "X-CARD",
+      "depicts": "Card with an X",
+      "use": "X-CARD: skip this content (anonymous)",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/saf.xcard.svg",
+          "sprite": "icons/svg/sprite/saf.xcard.svg",
+          "schematic": "icons/svg/schematic/saf.xcard.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/saf.xcard.png",
+          "sprite": "icons/png/sprite/1x/saf.xcard.png",
+          "schematic": "icons/png/schematic/1x/saf.xcard.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/saf.xcard.png",
+          "sprite": "icons/png/sprite/4x/saf.xcard.png",
+          "schematic": "icons/png/schematic/4x/saf.xcard.png"
+        }
+      }
+    },
+    {
+      "id": "saf.pause",
+      "category": "saf",
+      "name": "PAUSE",
+      "depicts": "Pause bars in a box",
+      "use": "PAUSE: I need a break (anonymous)",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/saf.pause.svg",
+          "sprite": "icons/svg/sprite/saf.pause.svg",
+          "schematic": "icons/svg/schematic/saf.pause.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/saf.pause.png",
+          "sprite": "icons/png/sprite/1x/saf.pause.png",
+          "schematic": "icons/png/schematic/1x/saf.pause.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/saf.pause.png",
+          "sprite": "icons/png/sprite/4x/saf.pause.png",
+          "schematic": "icons/png/schematic/4x/saf.pause.png"
+        }
+      }
+    },
+    {
+      "id": "saf.alert",
+      "category": "saf",
+      "name": "SAFETY ALERT",
+      "depicts": "Lifebuoy ring",
+      "use": "Pinned safety alert on the Warden dock; SAFETY control. Distinct from red panic",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/saf.alert.svg",
+          "sprite": "icons/svg/sprite/saf.alert.svg",
+          "schematic": "icons/svg/schematic/saf.alert.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/saf.alert.png",
+          "sprite": "icons/png/sprite/1x/saf.alert.png",
+          "schematic": "icons/png/schematic/1x/saf.alert.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/saf.alert.png",
+          "sprite": "icons/png/sprite/4x/saf.alert.png",
+          "schematic": "icons/png/schematic/4x/saf.alert.png"
+        }
+      }
+    },
+    {
+      "id": "saf.checkin",
+      "category": "saf",
+      "name": "CHECK-IN",
+      "depicts": "Signal light with three lamps",
+      "use": "CHECK-IN green / amber / red tally",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/saf.checkin.svg",
+          "sprite": "icons/svg/sprite/saf.checkin.svg",
+          "schematic": "icons/svg/schematic/saf.checkin.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/saf.checkin.png",
+          "sprite": "icons/png/sprite/1x/saf.checkin.png",
+          "schematic": "icons/png/schematic/1x/saf.checkin.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/saf.checkin.png",
+          "sprite": "icons/png/sprite/4x/saf.checkin.png",
+          "schematic": "icons/png/schematic/4x/saf.checkin.png"
+        }
+      }
+    },
+    {
+      "id": "saf.lines_veils",
+      "category": "saf",
+      "name": "LINES & VEILS",
+      "depicts": "Panel split: a hard line left, a veil right",
+      "use": "Lines & veils panel",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/saf.lines_veils.svg",
+          "sprite": "icons/svg/sprite/saf.lines_veils.svg",
+          "schematic": "icons/svg/schematic/saf.lines_veils.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/saf.lines_veils.png",
+          "sprite": "icons/png/sprite/1x/saf.lines_veils.png",
+          "schematic": "icons/png/schematic/1x/saf.lines_veils.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/saf.lines_veils.png",
+          "sprite": "icons/png/sprite/4x/saf.lines_veils.png",
+          "schematic": "icons/png/schematic/4x/saf.lines_veils.png"
+        }
+      }
+    },
+    {
+      "id": "saf.anonymous",
+      "category": "saf",
+      "name": "ANONYMOUS",
+      "depicts": "Solid faceless silhouette",
+      "use": "Anonymous marker (safety signals, suggestions, replay markers)",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/saf.anonymous.svg",
+          "sprite": "icons/svg/sprite/saf.anonymous.svg",
+          "schematic": "icons/svg/schematic/saf.anonymous.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/saf.anonymous.png",
+          "sprite": "icons/png/sprite/1x/saf.anonymous.png",
+          "schematic": "icons/png/schematic/1x/saf.anonymous.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/saf.anonymous.png",
+          "sprite": "icons/png/sprite/4x/saf.anonymous.png",
+          "schematic": "icons/png/schematic/4x/saf.anonymous.png"
+        }
+      }
+    },
+    {
+      "id": "saf.undo",
+      "category": "saf",
+      "name": "UNDO",
+      "depicts": "Curved arrow back",
+      "use": "3 s undo on safety signals; generic undo",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/saf.undo.svg",
+          "sprite": "icons/svg/sprite/saf.undo.svg",
+          "schematic": "icons/svg/schematic/saf.undo.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/saf.undo.png",
+          "sprite": "icons/png/sprite/1x/saf.undo.png",
+          "schematic": "icons/png/schematic/1x/saf.undo.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/saf.undo.png",
+          "sprite": "icons/png/sprite/4x/saf.undo.png",
+          "schematic": "icons/png/schematic/4x/saf.undo.png"
+        }
+      }
+    },
+    {
+      "id": "com.channel",
+      "category": "com",
+      "name": "CHANNEL",
+      "depicts": "Hash sign",
+      "use": "Comms channels list",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.channel.svg",
+          "sprite": "icons/svg/sprite/com.channel.svg",
+          "schematic": "icons/svg/schematic/com.channel.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.channel.png",
+          "sprite": "icons/png/sprite/1x/com.channel.png",
+          "schematic": "icons/png/schematic/1x/com.channel.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.channel.png",
+          "sprite": "icons/png/sprite/4x/com.channel.png",
+          "schematic": "icons/png/schematic/4x/com.channel.png"
+        }
+      }
+    },
+    {
+      "id": "com.message",
+      "category": "com",
+      "name": "MESSAGE",
+      "depicts": "Envelope",
+      "use": "New message, compose",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.message.svg",
+          "sprite": "icons/svg/sprite/com.message.svg",
+          "schematic": "icons/svg/schematic/com.message.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.message.png",
+          "sprite": "icons/png/sprite/1x/com.message.png",
+          "schematic": "icons/png/schematic/1x/com.message.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.message.png",
+          "sprite": "icons/png/sprite/4x/com.message.png",
+          "schematic": "icons/png/schematic/4x/com.message.png"
+        }
+      }
+    },
+    {
+      "id": "com.private",
+      "category": "com",
+      "name": "PRIVATE LINE",
+      "depicts": "Speech bubble with a padlock",
+      "use": "Private player-Warden line (amber, prefixed PRIVATE)",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.private.svg",
+          "sprite": "icons/svg/sprite/com.private.svg",
+          "schematic": "icons/svg/schematic/com.private.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.private.png",
+          "sprite": "icons/png/sprite/1x/com.private.png",
+          "schematic": "icons/png/schematic/1x/com.private.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.private.png",
+          "sprite": "icons/png/sprite/4x/com.private.png",
+          "schematic": "icons/png/schematic/4x/com.private.png"
+        }
+      }
+    },
+    {
+      "id": "com.unread",
+      "category": "com",
+      "name": "UNREAD",
+      "depicts": "Speech bubble with a badge dot",
+      "use": "Unread counter / F3 badge",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.unread.svg",
+          "sprite": "icons/svg/sprite/com.unread.svg",
+          "schematic": "icons/svg/schematic/com.unread.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.unread.png",
+          "sprite": "icons/png/sprite/1x/com.unread.png",
+          "schematic": "icons/png/schematic/1x/com.unread.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.unread.png",
+          "sprite": "icons/png/sprite/4x/com.unread.png",
+          "schematic": "icons/png/schematic/4x/com.unread.png"
+        }
+      }
+    },
+    {
+      "id": "com.uplink",
+      "category": "com",
+      "name": "UPLINK",
+      "depicts": "Four rising signal bars",
+      "use": "Uplink strength / latency LED",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.uplink.svg",
+          "sprite": "icons/svg/sprite/com.uplink.svg",
+          "schematic": "icons/svg/schematic/com.uplink.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.uplink.png",
+          "sprite": "icons/png/sprite/1x/com.uplink.png",
+          "schematic": "icons/png/schematic/1x/com.uplink.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.uplink.png",
+          "sprite": "icons/png/sprite/4x/com.uplink.png",
+          "schematic": "icons/png/schematic/4x/com.uplink.png"
+        }
+      }
+    },
+    {
+      "id": "com.latency",
+      "category": "com",
+      "name": "SYNC",
+      "depicts": "Up and down arrows",
+      "use": "Latency / sync readout",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.latency.svg",
+          "sprite": "icons/svg/sprite/com.latency.svg",
+          "schematic": "icons/svg/schematic/com.latency.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.latency.png",
+          "sprite": "icons/png/sprite/1x/com.latency.png",
+          "schematic": "icons/png/schematic/1x/com.latency.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.latency.png",
+          "sprite": "icons/png/sprite/4x/com.latency.png",
+          "schematic": "icons/png/schematic/4x/com.latency.png"
+        }
+      }
+    },
+    {
+      "id": "com.led",
+      "category": "com",
+      "name": "STATUS LED",
+      "depicts": "Lit LED with bezel",
+      "use": "Connection LED on crew cards (state colour = status)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.led.svg",
+          "sprite": "icons/svg/sprite/com.led.svg",
+          "schematic": "icons/svg/schematic/com.led.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.led.png",
+          "sprite": "icons/png/sprite/1x/com.led.png",
+          "schematic": "icons/png/schematic/1x/com.led.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.led.png",
+          "sprite": "icons/png/sprite/4x/com.led.png",
+          "schematic": "icons/png/schematic/4x/com.led.png"
+        }
+      }
+    },
+    {
+      "id": "com.disconnected",
+      "category": "com",
+      "name": "DISCONNECTED",
+      "depicts": "Unplugged cable ends",
+      "use": "Disconnected overlay; crew offline",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.disconnected.svg",
+          "sprite": "icons/svg/sprite/com.disconnected.svg",
+          "schematic": "icons/svg/schematic/com.disconnected.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.disconnected.png",
+          "sprite": "icons/png/sprite/1x/com.disconnected.png",
+          "schematic": "icons/png/schematic/1x/com.disconnected.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.disconnected.png",
+          "sprite": "icons/png/sprite/4x/com.disconnected.png",
+          "schematic": "icons/png/schematic/4x/com.disconnected.png"
+        }
+      }
+    },
+    {
+      "id": "com.crew_online",
+      "category": "com",
+      "name": "CREW ONLINE",
+      "depicts": "Two people",
+      "use": "Crew online n/8, seat list",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/com.crew_online.svg",
+          "sprite": "icons/svg/sprite/com.crew_online.svg",
+          "schematic": "icons/svg/schematic/com.crew_online.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/com.crew_online.png",
+          "sprite": "icons/png/sprite/1x/com.crew_online.png",
+          "schematic": "icons/png/schematic/1x/com.crew_online.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/com.crew_online.png",
+          "sprite": "icons/png/sprite/4x/com.crew_online.png",
+          "schematic": "icons/png/schematic/4x/com.crew_online.png"
+        }
+      }
+    },
+    {
+      "id": "act.confirm",
+      "category": "act",
+      "name": "CONFIRM",
+      "depicts": "Check in a box",
+      "use": "CONFIRM (prompts, dialogs, COMMIT)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.confirm.svg",
+          "sprite": "icons/svg/sprite/act.confirm.svg",
+          "schematic": "icons/svg/schematic/act.confirm.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.confirm.png",
+          "sprite": "icons/png/sprite/1x/act.confirm.png",
+          "schematic": "icons/png/schematic/1x/act.confirm.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.confirm.png",
+          "sprite": "icons/png/sprite/4x/act.confirm.png",
+          "schematic": "icons/png/schematic/4x/act.confirm.png"
+        }
+      }
+    },
+    {
+      "id": "act.close",
+      "category": "act",
+      "name": "CLOSE",
+      "depicts": "Thick X",
+      "use": "Close / dismiss overlay or panel",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.close.svg",
+          "sprite": "icons/svg/sprite/act.close.svg",
+          "schematic": "icons/svg/schematic/act.close.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.close.png",
+          "sprite": "icons/png/sprite/1x/act.close.png",
+          "schematic": "icons/png/schematic/1x/act.close.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.close.png",
+          "sprite": "icons/png/sprite/4x/act.close.png",
+          "schematic": "icons/png/schematic/4x/act.close.png"
+        }
+      }
+    },
+    {
+      "id": "act.adjust",
+      "category": "act",
+      "name": "ADJUST",
+      "depicts": "Two sliders",
+      "use": "ADJUST on prompts; tune values",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.adjust.svg",
+          "sprite": "icons/svg/sprite/act.adjust.svg",
+          "schematic": "icons/svg/schematic/act.adjust.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.adjust.png",
+          "sprite": "icons/png/sprite/1x/act.adjust.png",
+          "schematic": "icons/png/schematic/1x/act.adjust.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.adjust.png",
+          "sprite": "icons/png/sprite/4x/act.adjust.png",
+          "schematic": "icons/png/schematic/4x/act.adjust.png"
+        }
+      }
+    },
+    {
+      "id": "act.hold",
+      "category": "act",
+      "name": "HOLD / STOP",
+      "depicts": "Stop square",
+      "use": "HOLD on prompts; stop timers",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.hold.svg",
+          "sprite": "icons/svg/sprite/act.hold.svg",
+          "schematic": "icons/svg/schematic/act.hold.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.hold.png",
+          "sprite": "icons/png/sprite/1x/act.hold.png",
+          "schematic": "icons/png/schematic/1x/act.hold.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.hold.png",
+          "sprite": "icons/png/sprite/4x/act.hold.png",
+          "schematic": "icons/png/schematic/4x/act.hold.png"
+        }
+      }
+    },
+    {
+      "id": "act.add",
+      "category": "act",
+      "name": "ADD",
+      "depicts": "Plus",
+      "use": "Add / create (room, character, token, zone)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.add.svg",
+          "sprite": "icons/svg/sprite/act.add.svg",
+          "schematic": "icons/svg/schematic/act.add.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.add.png",
+          "sprite": "icons/png/sprite/1x/act.add.png",
+          "schematic": "icons/png/schematic/1x/act.add.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.add.png",
+          "sprite": "icons/png/sprite/4x/act.add.png",
+          "schematic": "icons/png/schematic/4x/act.add.png"
+        }
+      }
+    },
+    {
+      "id": "act.edit",
+      "category": "act",
+      "name": "EDIT",
+      "depicts": "Pencil",
+      "use": "EDIT (crew card, sheet fields, zone)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.edit.svg",
+          "sprite": "icons/svg/sprite/act.edit.svg",
+          "schematic": "icons/svg/schematic/act.edit.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.edit.png",
+          "sprite": "icons/png/sprite/1x/act.edit.png",
+          "schematic": "icons/png/schematic/1x/act.edit.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.edit.png",
+          "sprite": "icons/png/sprite/4x/act.edit.png",
+          "schematic": "icons/png/schematic/4x/act.edit.png"
+        }
+      }
+    },
+    {
+      "id": "act.delete",
+      "category": "act",
+      "name": "DELETE",
+      "depicts": "Trash can",
+      "use": "DELETE through the in-UI confirm panel",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.delete.svg",
+          "sprite": "icons/svg/sprite/act.delete.svg",
+          "schematic": "icons/svg/schematic/act.delete.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.delete.png",
+          "sprite": "icons/png/sprite/1x/act.delete.png",
+          "schematic": "icons/png/schematic/1x/act.delete.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.delete.png",
+          "sprite": "icons/png/sprite/4x/act.delete.png",
+          "schematic": "icons/png/schematic/4x/act.delete.png"
+        }
+      }
+    },
+    {
+      "id": "act.lock",
+      "category": "act",
+      "name": "LOCK",
+      "depicts": "Closed padlock",
+      "use": "SHEET LOCK, token lock, LOCK ALL CREW",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.lock.svg",
+          "sprite": "icons/svg/sprite/act.lock.svg",
+          "schematic": "icons/svg/schematic/act.lock.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.lock.png",
+          "sprite": "icons/png/sprite/1x/act.lock.png",
+          "schematic": "icons/png/schematic/1x/act.lock.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.lock.png",
+          "sprite": "icons/png/sprite/4x/act.lock.png",
+          "schematic": "icons/png/schematic/4x/act.lock.png"
+        }
+      }
+    },
+    {
+      "id": "act.unlock",
+      "category": "act",
+      "name": "UNLOCK",
+      "depicts": "Open padlock",
+      "use": "Sheet or token unlocked",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.unlock.svg",
+          "sprite": "icons/svg/sprite/act.unlock.svg",
+          "schematic": "icons/svg/schematic/act.unlock.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.unlock.png",
+          "sprite": "icons/png/sprite/1x/act.unlock.png",
+          "schematic": "icons/png/schematic/1x/act.unlock.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.unlock.png",
+          "sprite": "icons/png/sprite/4x/act.unlock.png",
+          "schematic": "icons/png/schematic/4x/act.unlock.png"
+        }
+      }
+    },
+    {
+      "id": "act.copy",
+      "category": "act",
+      "name": "COPY",
+      "depicts": "Two overlapping sheets",
+      "use": "Copy invite link / code",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.copy.svg",
+          "sprite": "icons/svg/sprite/act.copy.svg",
+          "schematic": "icons/svg/schematic/act.copy.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.copy.png",
+          "sprite": "icons/png/sprite/1x/act.copy.png",
+          "schematic": "icons/png/schematic/1x/act.copy.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.copy.png",
+          "sprite": "icons/png/sprite/4x/act.copy.png",
+          "schematic": "icons/png/schematic/4x/act.copy.png"
+        }
+      }
+    },
+    {
+      "id": "act.qr",
+      "category": "act",
+      "name": "QR CODE",
+      "depicts": "QR code",
+      "use": "Show invite QR code",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.qr.svg",
+          "sprite": "icons/svg/sprite/act.qr.svg",
+          "schematic": "icons/svg/schematic/act.qr.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.qr.png",
+          "sprite": "icons/png/sprite/1x/act.qr.png",
+          "schematic": "icons/png/schematic/1x/act.qr.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.qr.png",
+          "sprite": "icons/png/sprite/4x/act.qr.png",
+          "schematic": "icons/png/schematic/4x/act.qr.png"
+        }
+      }
+    },
+    {
+      "id": "act.menu",
+      "category": "act",
+      "name": "MENU",
+      "depicts": "Three bars",
+      "use": "System bar menu",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.menu.svg",
+          "sprite": "icons/svg/sprite/act.menu.svg",
+          "schematic": "icons/svg/schematic/act.menu.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.menu.png",
+          "sprite": "icons/png/sprite/1x/act.menu.png",
+          "schematic": "icons/png/schematic/1x/act.menu.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.menu.png",
+          "sprite": "icons/png/sprite/4x/act.menu.png",
+          "schematic": "icons/png/schematic/4x/act.menu.png"
+        }
+      }
+    },
+    {
+      "id": "act.kick",
+      "category": "act",
+      "name": "KICK / EXIT",
+      "depicts": "Arrow leaving through a door",
+      "use": "KICK a seat; leave room",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.kick.svg",
+          "sprite": "icons/svg/sprite/act.kick.svg",
+          "schematic": "icons/svg/schematic/act.kick.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.kick.png",
+          "sprite": "icons/png/sprite/1x/act.kick.png",
+          "schematic": "icons/png/schematic/1x/act.kick.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.kick.png",
+          "sprite": "icons/png/sprite/4x/act.kick.png",
+          "schematic": "icons/png/schematic/4x/act.kick.png"
+        }
+      }
+    },
+    {
+      "id": "act.rename",
+      "category": "act",
+      "name": "RENAME",
+      "depicts": "Text cursor (I-beam)",
+      "use": "RENAME seat / room; text input",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.rename.svg",
+          "sprite": "icons/svg/sprite/act.rename.svg",
+          "schematic": "icons/svg/schematic/act.rename.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.rename.png",
+          "sprite": "icons/png/sprite/1x/act.rename.png",
+          "schematic": "icons/png/schematic/1x/act.rename.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.rename.png",
+          "sprite": "icons/png/sprite/4x/act.rename.png",
+          "schematic": "icons/png/schematic/4x/act.rename.png"
+        }
+      }
+    },
+    {
+      "id": "act.export",
+      "category": "act",
+      "name": "EXPORT",
+      "depicts": "Arrow down into a tray",
+      "use": "Export log / comms as text; download",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.export.svg",
+          "sprite": "icons/svg/sprite/act.export.svg",
+          "schematic": "icons/svg/schematic/act.export.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.export.png",
+          "sprite": "icons/png/sprite/1x/act.export.png",
+          "schematic": "icons/png/schematic/1x/act.export.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.export.png",
+          "sprite": "icons/png/sprite/4x/act.export.png",
+          "schematic": "icons/png/schematic/4x/act.export.png"
+        }
+      }
+    },
+    {
+      "id": "act.upload",
+      "category": "act",
+      "name": "UPLOAD",
+      "depicts": "Arrow up out of a tray",
+      "use": "Upload deckplan / audio",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.upload.svg",
+          "sprite": "icons/svg/sprite/act.upload.svg",
+          "schematic": "icons/svg/schematic/act.upload.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.upload.png",
+          "sprite": "icons/png/sprite/1x/act.upload.png",
+          "schematic": "icons/png/schematic/1x/act.upload.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.upload.png",
+          "sprite": "icons/png/sprite/4x/act.upload.png",
+          "schematic": "icons/png/schematic/4x/act.upload.png"
+        }
+      }
+    },
+    {
+      "id": "act.increase",
+      "category": "act",
+      "name": "INCREASE",
+      "depicts": "Up triangle",
+      "use": "+STRESS, +1:00, stepper up",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.increase.svg",
+          "sprite": "icons/svg/sprite/act.increase.svg",
+          "schematic": "icons/svg/schematic/act.increase.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.increase.png",
+          "sprite": "icons/png/sprite/1x/act.increase.png",
+          "schematic": "icons/png/schematic/1x/act.increase.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.increase.png",
+          "sprite": "icons/png/sprite/4x/act.increase.png",
+          "schematic": "icons/png/schematic/4x/act.increase.png"
+        }
+      }
+    },
+    {
+      "id": "act.decrease",
+      "category": "act",
+      "name": "DECREASE",
+      "depicts": "Down triangle",
+      "use": "-STRESS, -1:00, stepper down",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.decrease.svg",
+          "sprite": "icons/svg/sprite/act.decrease.svg",
+          "schematic": "icons/svg/schematic/act.decrease.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.decrease.png",
+          "sprite": "icons/png/sprite/1x/act.decrease.png",
+          "schematic": "icons/png/schematic/1x/act.decrease.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.decrease.png",
+          "sprite": "icons/png/sprite/4x/act.decrease.png",
+          "schematic": "icons/png/schematic/4x/act.decrease.png"
+        }
+      }
+    },
+    {
+      "id": "act.damage",
+      "category": "act",
+      "name": "APPLY DAMAGE",
+      "depicts": "Impact burst",
+      "use": "DMG quick action, Apply Damage dialog",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.damage.svg",
+          "sprite": "icons/svg/sprite/act.damage.svg",
+          "schematic": "icons/svg/schematic/act.damage.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.damage.png",
+          "sprite": "icons/png/sprite/1x/act.damage.png",
+          "schematic": "icons/png/schematic/1x/act.damage.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.damage.png",
+          "sprite": "icons/png/sprite/4x/act.damage.png",
+          "schematic": "icons/png/schematic/4x/act.damage.png"
+        }
+      }
+    },
+    {
+      "id": "act.fire",
+      "category": "act",
+      "name": "FIRE",
+      "depicts": "Bullet with speed lines",
+      "use": "FIRE (decrements shots)",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.fire.svg",
+          "sprite": "icons/svg/sprite/act.fire.svg",
+          "schematic": "icons/svg/schematic/act.fire.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.fire.png",
+          "sprite": "icons/png/sprite/1x/act.fire.png",
+          "schematic": "icons/png/schematic/1x/act.fire.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.fire.png",
+          "sprite": "icons/png/sprite/4x/act.fire.png",
+          "schematic": "icons/png/schematic/4x/act.fire.png"
+        }
+      }
+    },
+    {
+      "id": "act.reload",
+      "category": "act",
+      "name": "RELOAD",
+      "depicts": "Magazine with an up arrow",
+      "use": "RELOAD (uses a spare magazine)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/act.reload.svg",
+          "sprite": "icons/svg/sprite/act.reload.svg",
+          "schematic": "icons/svg/schematic/act.reload.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/act.reload.png",
+          "sprite": "icons/png/sprite/1x/act.reload.png",
+          "schematic": "icons/png/schematic/1x/act.reload.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/act.reload.png",
+          "sprite": "icons/png/sprite/4x/act.reload.png",
+          "schematic": "icons/png/schematic/4x/act.reload.png"
+        }
+      }
+    },
+    {
+      "id": "aud.volume",
+      "category": "aud",
+      "name": "VOLUME",
+      "depicts": "Speaker with sound waves",
+      "use": "Per-client volume; AUDIO chip",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/aud.volume.svg",
+          "sprite": "icons/svg/sprite/aud.volume.svg",
+          "schematic": "icons/svg/schematic/aud.volume.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/aud.volume.png",
+          "sprite": "icons/png/sprite/1x/aud.volume.png",
+          "schematic": "icons/png/schematic/1x/aud.volume.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/aud.volume.png",
+          "sprite": "icons/png/sprite/4x/aud.volume.png",
+          "schematic": "icons/png/schematic/4x/aud.volume.png"
+        }
+      }
+    },
+    {
+      "id": "aud.mute",
+      "category": "aud",
+      "name": "MUTE",
+      "depicts": "Speaker with an X",
+      "use": "Mute (per client, never broadcast)",
+      "default_state": "offline",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/aud.mute.svg",
+          "sprite": "icons/svg/sprite/aud.mute.svg",
+          "schematic": "icons/svg/schematic/aud.mute.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/aud.mute.png",
+          "sprite": "icons/png/sprite/1x/aud.mute.png",
+          "schematic": "icons/png/schematic/1x/aud.mute.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/aud.mute.png",
+          "sprite": "icons/png/sprite/4x/aud.mute.png",
+          "schematic": "icons/png/schematic/4x/aud.mute.png"
+        }
+      }
+    },
+    {
+      "id": "aud.bed",
+      "category": "aud",
+      "name": "AMBIENT BED",
+      "depicts": "Two beamed notes",
+      "use": "Looping ambient bed on the soundboard",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/aud.bed.svg",
+          "sprite": "icons/svg/sprite/aud.bed.svg",
+          "schematic": "icons/svg/schematic/aud.bed.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/aud.bed.png",
+          "sprite": "icons/png/sprite/1x/aud.bed.png",
+          "schematic": "icons/png/schematic/1x/aud.bed.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/aud.bed.png",
+          "sprite": "icons/png/sprite/4x/aud.bed.png",
+          "schematic": "icons/png/schematic/4x/aud.bed.png"
+        }
+      }
+    },
+    {
+      "id": "aud.stinger",
+      "category": "aud",
+      "name": "STINGER",
+      "depicts": "Waveform bars",
+      "use": "One-shot stinger on the soundboard",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/aud.stinger.svg",
+          "sprite": "icons/svg/sprite/aud.stinger.svg",
+          "schematic": "icons/svg/schematic/aud.stinger.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/aud.stinger.png",
+          "sprite": "icons/png/sprite/1x/aud.stinger.png",
+          "schematic": "icons/png/schematic/1x/aud.stinger.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/aud.stinger.png",
+          "sprite": "icons/png/sprite/4x/aud.stinger.png",
+          "schematic": "icons/png/schematic/4x/aud.stinger.png"
+        }
+      }
+    },
+    {
+      "id": "aud.stop_all",
+      "category": "aud",
+      "name": "STOP ALL",
+      "depicts": "Speaker with a stop square",
+      "use": "STOP ALL audio",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/aud.stop_all.svg",
+          "sprite": "icons/svg/sprite/aud.stop_all.svg",
+          "schematic": "icons/svg/schematic/aud.stop_all.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/aud.stop_all.png",
+          "sprite": "icons/png/sprite/1x/aud.stop_all.png",
+          "schematic": "icons/png/schematic/1x/aud.stop_all.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/aud.stop_all.png",
+          "sprite": "icons/png/sprite/4x/aud.stop_all.png",
+          "schematic": "icons/png/schematic/4x/aud.stop_all.png"
+        }
+      }
+    },
+    {
+      "id": "nav.prev",
+      "category": "nav",
+      "name": "PREVIOUS",
+      "depicts": "Single chevron pointing left",
+      "use": "BACK in the creation wizard; BACK TO HOME",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/nav.prev.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/nav.prev.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/nav.prev.png"
+        }
+      }
+    },
+    {
+      "id": "nav.next",
+      "category": "nav",
+      "name": "NEXT",
+      "depicts": "Single chevron pointing right",
+      "use": "NEXT in the creation wizard",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/nav.next.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/nav.next.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/nav.next.png"
+        }
+      }
+    },
+    {
+      "id": "nav.collapse",
+      "category": "nav",
+      "name": "COLLAPSE",
+      "depicts": "Double chevron pointing left",
+      "use": "COLLAPSE on the Warden module rail",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/nav.collapse.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/nav.collapse.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/nav.collapse.png"
+        }
+      }
+    },
+    {
+      "id": "obj.door",
+      "category": "obj",
+      "name": "DOOR",
+      "depicts": "Plan symbol: wall stubs, a leaf at the hinge and its swing arc",
+      "use": "Door object on the map (MAP-14/15)",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.door.svg",
+          "sprite": "icons/svg/sprite/obj.door.svg",
+          "schematic": "icons/svg/schematic/obj.door.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.door.png",
+          "sprite": "icons/png/sprite/1x/obj.door.png",
+          "schematic": "icons/png/schematic/1x/obj.door.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.door.png",
+          "sprite": "icons/png/sprite/4x/obj.door.png",
+          "schematic": "icons/png/schematic/4x/obj.door.png"
+        }
+      }
+    },
+    {
+      "id": "obj.door_double",
+      "category": "obj",
+      "name": "DOUBLE DOOR",
+      "depicts": "Plan symbol: two leaves and their swing arcs meeting mid-opening",
+      "use": "Double door object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.door_double.svg",
+          "sprite": "icons/svg/sprite/obj.door_double.svg",
+          "schematic": "icons/svg/schematic/obj.door_double.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.door_double.png",
+          "sprite": "icons/png/sprite/1x/obj.door_double.png",
+          "schematic": "icons/png/schematic/1x/obj.door_double.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.door_double.png",
+          "sprite": "icons/png/sprite/4x/obj.door_double.png",
+          "schematic": "icons/png/schematic/4x/obj.door_double.png"
+        }
+      }
+    },
+    {
+      "id": "obj.door_slide",
+      "category": "obj",
+      "name": "SLIDING DOOR",
+      "depicts": "Plan symbol: two offset panels in the wall, a double arrow above",
+      "use": "Sliding door object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.door_slide.svg",
+          "sprite": "icons/svg/sprite/obj.door_slide.svg",
+          "schematic": "icons/svg/schematic/obj.door_slide.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.door_slide.png",
+          "sprite": "icons/png/sprite/1x/obj.door_slide.png",
+          "schematic": "icons/png/schematic/1x/obj.door_slide.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.door_slide.png",
+          "sprite": "icons/png/sprite/4x/obj.door_slide.png",
+          "schematic": "icons/png/schematic/4x/obj.door_slide.png"
+        }
+      }
+    },
+    {
+      "id": "obj.window",
+      "category": "obj",
+      "name": "WINDOW",
+      "depicts": "Plan symbol: a wall with a pane line between its frames",
+      "use": "Window object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.window.svg",
+          "sprite": "icons/svg/sprite/obj.window.svg",
+          "schematic": "icons/svg/schematic/obj.window.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.window.png",
+          "sprite": "icons/png/sprite/1x/obj.window.png",
+          "schematic": "icons/png/schematic/1x/obj.window.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.window.png",
+          "sprite": "icons/png/sprite/4x/obj.window.png",
+          "schematic": "icons/png/schematic/4x/obj.window.png"
+        }
+      }
+    },
+    {
+      "id": "obj.chair",
+      "category": "obj",
+      "name": "CHAIR",
+      "depicts": "Chair from the side: backrest, seat, legs",
+      "use": "Chair object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.chair.svg",
+          "sprite": "icons/svg/sprite/obj.chair.svg",
+          "schematic": "icons/svg/schematic/obj.chair.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.chair.png",
+          "sprite": "icons/png/sprite/1x/obj.chair.png",
+          "schematic": "icons/png/schematic/1x/obj.chair.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.chair.png",
+          "sprite": "icons/png/sprite/4x/obj.chair.png",
+          "schematic": "icons/png/schematic/4x/obj.chair.png"
+        }
+      }
+    },
+    {
+      "id": "obj.table",
+      "category": "obj",
+      "name": "TABLE",
+      "depicts": "Table from the side: a thick top on two legs",
+      "use": "Table object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.table.svg",
+          "sprite": "icons/svg/sprite/obj.table.svg",
+          "schematic": "icons/svg/schematic/obj.table.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.table.png",
+          "sprite": "icons/png/sprite/1x/obj.table.png",
+          "schematic": "icons/png/schematic/1x/obj.table.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.table.png",
+          "sprite": "icons/png/sprite/4x/obj.table.png",
+          "schematic": "icons/png/schematic/4x/obj.table.png"
+        }
+      }
+    },
+    {
+      "id": "obj.locker",
+      "category": "obj",
+      "name": "LOCKER",
+      "depicts": "Two-door locker from the front, with vents and handles",
+      "use": "Locker object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.locker.svg",
+          "sprite": "icons/svg/sprite/obj.locker.svg",
+          "schematic": "icons/svg/schematic/obj.locker.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.locker.png",
+          "sprite": "icons/png/sprite/1x/obj.locker.png",
+          "schematic": "icons/png/schematic/1x/obj.locker.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.locker.png",
+          "sprite": "icons/png/sprite/4x/obj.locker.png",
+          "schematic": "icons/png/schematic/4x/obj.locker.png"
+        }
+      }
+    },
+    {
+      "id": "obj.console",
+      "category": "obj",
+      "name": "CONSOLE",
+      "depicts": "Monitor with text lines on a desk, keyboard below",
+      "use": "Console / terminal object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.console.svg",
+          "sprite": "icons/svg/sprite/obj.console.svg",
+          "schematic": "icons/svg/schematic/obj.console.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.console.png",
+          "sprite": "icons/png/sprite/1x/obj.console.png",
+          "schematic": "icons/png/schematic/1x/obj.console.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.console.png",
+          "sprite": "icons/png/sprite/4x/obj.console.png",
+          "schematic": "icons/png/schematic/4x/obj.console.png"
+        }
+      }
+    },
+    {
+      "id": "obj.camera",
+      "category": "obj",
+      "name": "SECURITY CAMERA",
+      "depicts": "Box camera with its lens, hanging from a ceiling mount",
+      "use": "Security camera object on the map",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/obj.camera.svg",
+          "sprite": "icons/svg/sprite/obj.camera.svg",
+          "schematic": "icons/svg/schematic/obj.camera.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/obj.camera.png",
+          "sprite": "icons/png/sprite/1x/obj.camera.png",
+          "schematic": "icons/png/schematic/1x/obj.camera.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/obj.camera.png",
+          "sprite": "icons/png/sprite/4x/obj.camera.png",
+          "schematic": "icons/png/schematic/4x/obj.camera.png"
+        }
+      }
+    },
+    {
+      "id": "tok.marine",
+      "category": "tok",
+      "name": "MARINE",
+      "depicts": "Bust in a combat helmet with a visor band, armored shoulders",
+      "use": "Crew token on the map; a character's token takes its class's bust",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.marine.svg",
+          "sprite": "icons/svg/sprite/tok.marine.svg",
+          "schematic": "icons/svg/schematic/tok.marine.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.marine.png",
+          "sprite": "icons/png/sprite/1x/tok.marine.png",
+          "schematic": "icons/png/schematic/1x/tok.marine.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.marine.png",
+          "sprite": "icons/png/sprite/4x/tok.marine.png",
+          "schematic": "icons/png/schematic/4x/tok.marine.png"
+        }
+      }
+    },
+    {
+      "id": "tok.android",
+      "category": "tok",
+      "name": "ANDROID",
+      "depicts": "Synthetic bust: smooth head with an antenna, square eyes, jointed neck",
+      "use": "Crew token on the map; a character's token takes its class's bust",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.android.svg",
+          "sprite": "icons/svg/sprite/tok.android.svg",
+          "schematic": "icons/svg/schematic/tok.android.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.android.png",
+          "sprite": "icons/png/sprite/1x/tok.android.png",
+          "schematic": "icons/png/schematic/1x/tok.android.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.android.png",
+          "sprite": "icons/png/sprite/4x/tok.android.png",
+          "schematic": "icons/png/schematic/4x/tok.android.png"
+        }
+      }
+    },
+    {
+      "id": "tok.scientist",
+      "category": "tok",
+      "name": "SCIENTIST",
+      "depicts": "Bust with goggles on the brow and a lab coat's V collar",
+      "use": "Crew token on the map; a character's token takes its class's bust",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.scientist.svg",
+          "sprite": "icons/svg/sprite/tok.scientist.svg",
+          "schematic": "icons/svg/schematic/tok.scientist.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.scientist.png",
+          "sprite": "icons/png/sprite/1x/tok.scientist.png",
+          "schematic": "icons/png/schematic/1x/tok.scientist.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.scientist.png",
+          "sprite": "icons/png/sprite/4x/tok.scientist.png",
+          "schematic": "icons/png/schematic/4x/tok.scientist.png"
+        }
+      }
+    },
+    {
+      "id": "tok.teamster",
+      "category": "tok",
+      "name": "TEAMSTER",
+      "depicts": "Bust in a hard hat with a brim, work-suit straps",
+      "use": "Crew token on the map; a character's token takes its class's bust",
+      "default_state": "nominal",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.teamster.svg",
+          "sprite": "icons/svg/sprite/tok.teamster.svg",
+          "schematic": "icons/svg/schematic/tok.teamster.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.teamster.png",
+          "sprite": "icons/png/sprite/1x/tok.teamster.png",
+          "schematic": "icons/png/schematic/1x/tok.teamster.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.teamster.png",
+          "sprite": "icons/png/sprite/4x/tok.teamster.png",
+          "schematic": "icons/png/schematic/4x/tok.teamster.png"
+        }
+      }
+    },
+    {
+      "id": "tok.corporate",
+      "category": "tok",
+      "name": "CORPORATE",
+      "depicts": "Bust with slicked hair, a suit's lapels and a tie",
+      "use": "NPC token on the map",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.corporate.svg",
+          "sprite": "icons/svg/sprite/tok.corporate.svg",
+          "schematic": "icons/svg/schematic/tok.corporate.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.corporate.png",
+          "sprite": "icons/png/sprite/1x/tok.corporate.png",
+          "schematic": "icons/png/schematic/1x/tok.corporate.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.corporate.png",
+          "sprite": "icons/png/sprite/4x/tok.corporate.png",
+          "schematic": "icons/png/schematic/4x/tok.corporate.png"
+        }
+      }
+    },
+    {
+      "id": "tok.security",
+      "category": "tok",
+      "name": "SECURITY",
+      "depicts": "Bust in a peaked cap with a badge, a badge on the chest",
+      "use": "NPC token on the map",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.security.svg",
+          "sprite": "icons/svg/sprite/tok.security.svg",
+          "schematic": "icons/svg/schematic/tok.security.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.security.png",
+          "sprite": "icons/png/sprite/1x/tok.security.png",
+          "schematic": "icons/png/schematic/1x/tok.security.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.security.png",
+          "sprite": "icons/png/sprite/4x/tok.security.png",
+          "schematic": "icons/png/schematic/4x/tok.security.png"
+        }
+      }
+    },
+    {
+      "id": "tok.colonist",
+      "category": "tok",
+      "name": "COLONIST",
+      "depicts": "Hooded figure: a face in the hood's opening, a cloak",
+      "use": "NPC token on the map",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.colonist.svg",
+          "sprite": "icons/svg/sprite/tok.colonist.svg",
+          "schematic": "icons/svg/schematic/tok.colonist.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.colonist.png",
+          "sprite": "icons/png/sprite/1x/tok.colonist.png",
+          "schematic": "icons/png/schematic/1x/tok.colonist.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.colonist.png",
+          "sprite": "icons/png/sprite/4x/tok.colonist.png",
+          "schematic": "icons/png/schematic/4x/tok.colonist.png"
+        }
+      }
+    },
+    {
+      "id": "tok.medic",
+      "category": "tok",
+      "name": "MEDIC",
+      "depicts": "Bust with a cross on the chest",
+      "use": "NPC token on the map",
+      "default_state": "warn",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.medic.svg",
+          "sprite": "icons/svg/sprite/tok.medic.svg",
+          "schematic": "icons/svg/schematic/tok.medic.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.medic.png",
+          "sprite": "icons/png/sprite/1x/tok.medic.png",
+          "schematic": "icons/png/schematic/1x/tok.medic.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.medic.png",
+          "sprite": "icons/png/sprite/4x/tok.medic.png",
+          "schematic": "icons/png/schematic/4x/tok.medic.png"
+        }
+      }
+    },
+    {
+      "id": "tok.creature",
+      "category": "tok",
+      "name": "CREATURE",
+      "depicts": "Horned beast's head from the front: slanted eyes, a mouth of teeth",
+      "use": "Monster token on the map; never shown to players while hidden",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.creature.svg",
+          "sprite": "icons/svg/sprite/tok.creature.svg",
+          "schematic": "icons/svg/schematic/tok.creature.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.creature.png",
+          "sprite": "icons/png/sprite/1x/tok.creature.png",
+          "schematic": "icons/png/schematic/1x/tok.creature.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.creature.png",
+          "sprite": "icons/png/sprite/4x/tok.creature.png",
+          "schematic": "icons/png/schematic/4x/tok.creature.png"
+        }
+      }
+    },
+    {
+      "id": "tok.crawler",
+      "category": "tok",
+      "name": "CRAWLER",
+      "depicts": "Many-legged crawler from above: a body, a head with two eyes, four legs a side",
+      "use": "Monster token on the map; never shown to players while hidden",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.crawler.svg",
+          "sprite": "icons/svg/sprite/tok.crawler.svg",
+          "schematic": "icons/svg/schematic/tok.crawler.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.crawler.png",
+          "sprite": "icons/png/sprite/1x/tok.crawler.png",
+          "schematic": "icons/png/schematic/1x/tok.crawler.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.crawler.png",
+          "sprite": "icons/png/sprite/4x/tok.crawler.png",
+          "schematic": "icons/png/schematic/4x/tok.crawler.png"
+        }
+      }
+    },
+    {
+      "id": "tok.swarm",
+      "category": "tok",
+      "name": "SWARM",
+      "depicts": "A cloud of small winged bodies",
+      "use": "Monster token on the map; never shown to players while hidden",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.swarm.svg",
+          "sprite": "icons/svg/sprite/tok.swarm.svg",
+          "schematic": "icons/svg/schematic/tok.swarm.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.swarm.png",
+          "sprite": "icons/png/sprite/1x/tok.swarm.png",
+          "schematic": "icons/png/schematic/1x/tok.swarm.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.swarm.png",
+          "sprite": "icons/png/sprite/4x/tok.swarm.png",
+          "schematic": "icons/png/schematic/4x/tok.swarm.png"
+        }
+      }
+    },
+    {
+      "id": "tok.horror",
+      "category": "tok",
+      "name": "HORROR",
+      "depicts": "A shapeless mass with one great eye and tendrils",
+      "use": "Monster token on the map; never shown to players while hidden",
+      "default_state": "alert",
+      "files": {
+        "svg": {
+          "phosphor": "icons/svg/phosphor/tok.horror.svg",
+          "sprite": "icons/svg/sprite/tok.horror.svg",
+          "schematic": "icons/svg/schematic/tok.horror.svg"
+        },
+        "png1x": {
+          "phosphor": "icons/png/phosphor/1x/tok.horror.png",
+          "sprite": "icons/png/sprite/1x/tok.horror.png",
+          "schematic": "icons/png/schematic/1x/tok.horror.png"
+        },
+        "png4x": {
+          "phosphor": "icons/png/phosphor/4x/tok.horror.png",
+          "sprite": "icons/png/sprite/4x/tok.horror.png",
+          "schematic": "icons/png/schematic/4x/tok.horror.png"
+        }
+      }
+    }
+  ]
+}

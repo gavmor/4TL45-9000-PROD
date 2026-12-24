@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-page="H-03" data-state="list" data-states="list empty" data-contrast="normal" data-fx="full" data-text="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H-03 · Updates · 4TL45-9000</title>
+<link rel="stylesheet" href="../styles/review-fonts.css"><!-- REVIEW ONLY: remove when fonts are self-hosted -->
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/components.css">
+<script src="../demo/demo.js" defer></script><!-- DEMO ONLY: state switcher -->
+</head>
+<body>
+<a class="skip-link" href="#main" data-es="Saltar al contenido">Skip to content</a>
+<div class="sysline" role="status" aria-label="System status">
+  <span class="sysline__item"><span data-es="SIS">SYS</span> ▸ <span class="sysline__value sysline__value--nominal" data-field="sys.status" ><span data-es="NOMINAL">NOMINAL</span></span></span>
+  <span class="sysline__item"><span data-es="ENLACE">RELAY</span> ▸ <span class="sysline__value sysline__value--nominal" ><i class="status-dot status-dot--pulse"></i> <span data-es="EN LÍNEA">ONLINE</span></span></span>
+  <span class="sysline__item">BUILD ▸ <span class="sysline__value" data-field="app.version">0.9.2</span></span>
+  <span class="sysline__item sysline__item--end"><span data-es="TELEMETRÍA">TELEMETRY</span> ▸ <span class="sysline__value sysline__value--offline" data-field="instance.telemetry"><span data-es="DESACTIVADA">OFF</span></span></span>
+</div>
+<header class="site-header">
+  <a class="site-header__brand" href="H-01.html" data-action="go-home" aria-label="4TL45-9000, home">4TL45-9000</a>
+  
+  <div class="site-header__actions">
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button class="lang-switch__opt" type="button" aria-pressed="true" data-action="set-lang" data-lang="en">EN</button><button class="lang-switch__opt" type="button" aria-pressed="false" data-action="set-lang" data-lang="es">ES</button>
+    </div>
+    <a class="btn btn--ghost" href="H-04.html" data-action="sign-in" data-when-not="signed-in" data-es="INICIAR SESIÓN">SIGN IN</a>
+    <span class="site-header__user" data-when="signed-in" hidden><span data-es="WARDEN">WARDEN</span> <strong data-field="warden.name">M. HALE</strong></span>
+    <button class="btn btn--ghost" type="button" data-action="sign-out" data-when="signed-in" hidden data-es="CERRAR SESIÓN">SIGN OUT</button>
+    <a class="btn btn--secondary" href="#" data-action="open-warden-console" data-es="CONSOLA DEL WARDEN">WARDEN CONSOLE</a>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <div class="page-head">
+    <div class="page-head__text">
+      <a class="btn btn--ghost doc__back" href="H-01.html" data-action="go-home"><span class="icon icon--glyph" aria-hidden="true">◂</span><span data-es="VOLVER AL INICIO">BACK TO HOME</span></a>
+      <h1 class="page-head__title" data-es="ACTUALIZACIONES DEL SISTEMA">SYSTEM UPDATES</h1>
+      <p class="page-head__lede" data-es="Notas de versión, de la más reciente a la más antigua. Vienen con cada versión de la aplicación.">Release notes, newest first. They ship with each release of the app.</p>
+    </div>
+  </div>
+  <div class="updates-layout" data-when="list">
+    <ul class="version-index" aria-label="Versions">
+      <li><a href="#v0.9.2" aria-current="true">0.9.2</a></li><li><a href="#v0.9.1">0.9.1</a></li><li><a href="#v0.9.0">0.9.0</a></li>
+    </ul>
+    <div>
+      <article class="release-full" id="v0.9.2" data-list="releases">
+        <div class="release-full__head">
+          <h2 class="release-full__version" data-field="release.version">0.9.2</h2>
+          <time class="release__date" datetime="2026-09-22" data-field="release.date">2026-09-22</time>
+          <span class="tag tag--published" data-es="ACTUAL">CURRENT</span>
+        </div>
+        <div class="release-full__sections">
+          <section class="release-full__section">
+            <h3><span class="tag tag--new" data-es="NUEVO">NEW</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Map tiles at 4× zoom, pixel-exact</li><li data-field="release.item">Upload progress while deckplans are sliced</li></ul>
+          </section>
+          <section class="release-full__section">
+            <h3><span class="tag tag--changed" data-es="CAMBIADO">CHANGED</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Ruler shows range band next to metres</li></ul>
+          </section>
+          <section class="release-full__section">
+            <h3><span class="tag tag--fixed" data-es="CORREGIDO">FIXED</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Timer drift after a reconnect</li><li data-field="release.item">Stress minimum could display one step low</li></ul>
+          </section>
+        </div>
+      </article>
+      <article class="release-full" id="v0.9.1" data-list="releases">
+        <div class="release-full__head">
+          <h2 class="release-full__version" data-field="release.version">0.9.1</h2>
+          <time class="release__date" datetime="2026-09-10" data-field="release.date">2026-09-10</time>
+          
+        </div>
+        <div class="release-full__sections">
+          <section class="release-full__section">
+            <h3><span class="tag tag--new" data-es="NUEVO">NEW</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Lines & veils: anonymous suggestions from players</li></ul>
+          </section>
+          <section class="release-full__section">
+            <h3><span class="tag tag--changed" data-es="CAMBIADO">CHANGED</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Roll feed keeps the last 50 entries</li><li data-field="release.item">Invite QR codes are larger on the lobby screen</li></ul>
+          </section>
+          <section class="release-full__section">
+            <h3><span class="tag tag--fixed" data-es="CORREGIDO">FIXED</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Kick confirmation lost focus on Escape</li></ul>
+          </section>
+        </div>
+      </article>
+      <article class="release-full" id="v0.9.0" data-list="releases">
+        <div class="release-full__head">
+          <h2 class="release-full__version" data-field="release.version">0.9.0</h2>
+          <time class="release__date" datetime="2026-09-01" data-field="release.date">2026-09-01</time>
+          
+        </div>
+        <div class="release-full__sections">
+          <section class="release-full__section">
+            <h3><span class="tag tag--new" data-es="NUEVO">NEW</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Spanish language, switchable without reload</li><li data-field="release.item">Replay at 4× speed with jump to next roll</li></ul>
+          </section>
+          <section class="release-full__section">
+            <h3><span class="tag tag--fixed" data-es="CORREGIDO">FIXED</span></h3>
+            <ul class="release-full__list"><li data-field="release.item">Hidden rolls briefly flashed in the crew log</li></ul>
+          </section>
+        </div>
+      </article>
+      <nav class="pagination" aria-label="Pages">
+        <a class="pagination__link" href="#" aria-disabled="true" data-action="page-prev"><span class="icon icon--glyph" aria-hidden="true">◂</span><span class="visually-hidden">Previous</span></a>
+        <a class="pagination__link" href="#" aria-current="page" data-action="page">1</a>
+        <a class="pagination__link" href="#" data-action="page">2</a>
+        <a class="pagination__link" href="#" data-action="page">3</a>
+        <a class="pagination__link" href="#" data-action="page-next"><span class="icon icon--glyph" aria-hidden="true">▸</span><span class="visually-hidden">Next</span></a>
+      </nav>
+    </div>
+  </div>
+  <div class="empty" data-when="empty" hidden style="margin-bottom: var(--space-24);">
+    <h2 class="empty__title" data-es="AÚN NO HAY NOTAS DE VERSIÓN">NO RELEASE NOTES YET</h2>
+    <p class="empty__text" data-es="Esta instancia todavía no incluye notas. Aparecerán con la próxima versión.">This instance doesn't ship any notes yet. They'll appear with the next release.</p>
+  </div>
+</main>
+<footer class="site-footer">
+  <a href="H-07.html" data-action="open-privacy" data-es="PRIVACIDAD">PRIVACY</a>
+  <span class="site-footer__disclaimer" data-es="No oficial. Compatible con Mothership® RPG.">Unofficial. Compatible with Mothership® RPG.</span>
+  <span data-field="app.version">v0.9.2</span>
+  <span class="telemetry telemetry--off" data-field="instance.telemetry"><i class="status-dot"></i><span data-es="TELEMETRÍA: DESACTIVADA">TELEMETRY: OFF</span></span>
+</footer>
+</body>
+</html>

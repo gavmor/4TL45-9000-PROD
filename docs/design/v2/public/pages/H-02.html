@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-page="H-02" data-state="normal" data-states="normal not-found" data-contrast="normal" data-fx="full" data-text="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H-02 · News post · 4TL45-9000</title>
+<link rel="stylesheet" href="../styles/review-fonts.css"><!-- REVIEW ONLY: remove when fonts are self-hosted -->
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/components.css">
+<script src="../demo/demo.js" defer></script><!-- DEMO ONLY: state switcher -->
+</head>
+<body>
+<a class="skip-link" href="#main" data-es="Saltar al contenido">Skip to content</a>
+<div class="sysline" role="status" aria-label="System status">
+  <span class="sysline__item"><span data-es="SIS">SYS</span> ▸ <span class="sysline__value sysline__value--nominal" data-field="sys.status" ><span data-es="NOMINAL">NOMINAL</span></span></span>
+  <span class="sysline__item"><span data-es="ENLACE">RELAY</span> ▸ <span class="sysline__value sysline__value--nominal" ><i class="status-dot status-dot--pulse"></i> <span data-es="EN LÍNEA">ONLINE</span></span></span>
+  <span class="sysline__item">BUILD ▸ <span class="sysline__value" data-field="app.version">0.9.2</span></span>
+  <span class="sysline__item sysline__item--end"><span data-es="TELEMETRÍA">TELEMETRY</span> ▸ <span class="sysline__value sysline__value--offline" data-field="instance.telemetry"><span data-es="DESACTIVADA">OFF</span></span></span>
+</div>
+<header class="site-header">
+  <a class="site-header__brand" href="H-01.html" data-action="go-home" aria-label="4TL45-9000, home">4TL45-9000</a>
+  
+  <div class="site-header__actions">
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button class="lang-switch__opt" type="button" aria-pressed="true" data-action="set-lang" data-lang="en">EN</button><button class="lang-switch__opt" type="button" aria-pressed="false" data-action="set-lang" data-lang="es">ES</button>
+    </div>
+    <a class="btn btn--ghost" href="H-04.html" data-action="sign-in" data-when-not="signed-in" data-es="INICIAR SESIÓN">SIGN IN</a>
+    <span class="site-header__user" data-when="signed-in" hidden><span data-es="WARDEN">WARDEN</span> <strong data-field="warden.name">M. HALE</strong></span>
+    <button class="btn btn--ghost" type="button" data-action="sign-out" data-when="signed-in" hidden data-es="CERRAR SESIÓN">SIGN OUT</button>
+    <a class="btn btn--secondary" href="#" data-action="open-warden-console" data-es="CONSOLA DEL WARDEN">WARDEN CONSOLE</a>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <article class="doc" data-when="normal">
+    <a class="btn btn--ghost doc__back" href="H-01.html" data-action="go-home"><span class="icon icon--glyph" aria-hidden="true">◂</span><span data-es="VOLVER AL INICIO">BACK TO HOME</span></a>
+    <div class="doc__meta">
+      <span class="tag tag--pinned"><span data-es="FIJADO">PINNED</span></span>
+      <time datetime="2026-09-22" data-field="post.date">2026-09-22</time>
+      <span><span data-es="POR">BY</span> <span data-field="post.author">M. HALE</span></span>
+    </div>
+    <h1 class="doc__title" data-field="post.title">Deckplans now slice at 4× zoom</h1>
+    <div class="prose" data-field="post.body">
+      <p class="doc__lede">Wardens can now upload a single deckplan image and play it at up to 4× zoom without blur. The server cuts it into tiles as it uploads, so the map stays fast on phones.</p>
+      <h2>What changed</h2>
+      <ul>
+        <li>Uploads up to 8,000 px on the long side are sliced into 256 px tiles.</li>
+        <li>Zoom steps are pixel-exact: 1×, 2×, 3× and 4×. No smoothing on pixel art.</li>
+        <li>A progress readout shows while the tiles are cut.</li>
+      </ul>
+      <figure class="figure">
+        <div class="figure__media frame" role="img" aria-label="Deckplan placeholder">IMAGE · 1600 × 900</div>
+        <figcaption class="figure__caption">Deck C of the MV Kestrel Drift at 3×, with two zones revealed.</figcaption>
+      </figure>
+      <h2>How to use it</h2>
+      <ol>
+        <li>Open <strong>MAP</strong> in your room and switch to <strong>SETUP</strong>.</li>
+        <li>Drop an image on the upload area and wait for the slicing to finish.</li>
+        <li>Trace zones, then switch to <strong>PLAY</strong> to reveal them.</li>
+      </ol>
+      <h3>Known limits</h3>
+      <p>Zone geometry locks while a session is live. End the session or use a new room to edit it. Tile data counts toward the room's storage; see <a href="H-07.html">Privacy</a> for how long it is kept.</p>
+      <blockquote>Tip: set the grid scale before tracing zones so the ruler reads in metres.</blockquote>
+      <p>Full notes are in <a href="H-03.html">release 0.9.2</a>. The file name <code>deck-c.png</code> is kept only for your reference.</p>
+    </div>
+  </article>
+  <section class="doc" data-when="not-found" hidden aria-labelledby="nf-h">
+    <div class="status-block status-block--offline">
+      <span class="status-block__icon"><svg class="icon" data-icon="com.disconnected" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><rect x="8" y="2" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="9" y="3" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="5" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="5" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="6" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="0" y="7" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="7" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="7" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="0" y="8" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="8" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="9" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="10" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="10" width="3" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="12" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="8" y="13" width="1" height="1" fill="var(--px-3, #33ff33)"></rect></svg></span>
+      <div class="status-block__body">
+        <h1 id="nf-h" class="status-block__title" data-es="TRANSMISIÓN NO ENCONTRADA">TRANSMISSION NOT FOUND</h1>
+        <p class="status-block__text" data-es="Esta publicación se movió o nunca existió.">This post was moved or never existed.</p>
+        <div class="btn-row"><a class="btn btn--secondary" href="H-01.html" data-action="go-home"><span class="icon icon--glyph" aria-hidden="true">◂</span><span data-es="VOLVER AL INICIO">BACK TO HOME</span></a></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <a href="H-07.html" data-action="open-privacy" data-es="PRIVACIDAD">PRIVACY</a>
+  <span class="site-footer__disclaimer" data-es="No oficial. Compatible con Mothership® RPG.">Unofficial. Compatible with Mothership® RPG.</span>
+  <span data-field="app.version">v0.9.2</span>
+  <span class="telemetry telemetry--off" data-field="instance.telemetry"><i class="status-dot"></i><span data-es="TELEMETRÍA: DESACTIVADA">TELEMETRY: OFF</span></span>
+</footer>
+</body>
+</html>

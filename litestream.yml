@@ -1,0 +1,16 @@
+# Litestream 0.5 (pinned in docker-compose.yml) — one replica per database.
+# Values come from the sidecar's environment; see .env.example. The same config
+# restores — docs/SELF-HOSTING.md has the procedure and the drill that tests it.
+dbs:
+  - path: /data/4tl45.db
+    replica:
+      type: s3
+      endpoint: ${S3_ENDPOINT}
+      bucket: ${S3_BUCKET}
+      region: ${S3_REGION}
+      path: 4tl45
+      sync-interval: 10s
+
+snapshot:
+  interval: 24h
+  retention: 168h

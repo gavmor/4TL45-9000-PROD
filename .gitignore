@@ -1,0 +1,30 @@
+# Private Mothership material: never commit (PRD §6)
+private/
+
+# This machine only
+
+# Dependencies and builds
+node_modules/
+dist/
+.turbo/
+coverage/
+
+# Runtime data and uploads
+data/
+uploads/
+
+# Test output
+test-results/
+playwright-report/
+
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

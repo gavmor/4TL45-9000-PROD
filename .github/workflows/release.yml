@@ -1,0 +1,45 @@
+name: release
+
+# A pushed version tag (v*) builds the image and publishes it to GHCR as :version, :major.minor and :latest (PRD
+# §10.14). A host that follows the tag (Watchtower, or a cron of `docker compose pull && up -d`) then deploys it; see
+# docs/SELF-HOSTING.md. Tags are Andrés' to push. The tagged commit passes the whole of CI first, or nothing is published.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: ci
+    # Images come only from the public repository's tags, built from its own (public) source.
+    if: github.repository == 'Gixar/4TL45-9000-PROD'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          # The image keeps its name whatever the repository is called: compose files and hosts pull it by this name.
+          images: ghcr.io/gixar/4tl45-9000
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: RELEASE=${{ github.ref_name }}

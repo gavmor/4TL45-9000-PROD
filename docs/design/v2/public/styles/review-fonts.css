@@ -1,0 +1,3 @@
+/* REVIEW ONLY. Loads Barlow from Google Fonts so the mocks render correctly in review.
+   Delete this file and its <link> tags once the fonts are self-hosted in design/fonts/. */
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@400;600&display=swap');

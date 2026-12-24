@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="A ship terminal for the table. Unofficial, compatible with Mothership RPG." />
+    <meta name="theme-color" content="#1d2d3d" />
+    <!-- PWA-01: the approved app icons (Gate 1, 2026-10-08) and the manifest; iOS reads its own tags. -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="4TL45" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>4TL45-9000</title>
+  </head>
+  <body>
+    <!-- display: contents lets the pages sit in body's flex column, as the design's CSS expects -->
+    <div id="root" style="display: contents"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

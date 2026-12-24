@@ -1,0 +1,4 @@
+#!/bin/sh
+# PRD §6.4: the leak guard before every commit. CI has no private pack, so only this hook can find book text in one.
+# The installers turn it on (git config core.hooksPath .githooks).
+exec node scripts/pack-guard.mjs

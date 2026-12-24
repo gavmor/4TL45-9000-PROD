@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-page="H-07" data-state="default" data-states="default" data-contrast="normal" data-fx="full" data-text="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H-07 · Privacy · 4TL45-9000</title>
+<link rel="stylesheet" href="../styles/review-fonts.css"><!-- REVIEW ONLY: remove when fonts are self-hosted -->
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/components.css">
+<script src="../demo/demo.js" defer></script><!-- DEMO ONLY: state switcher -->
+</head>
+<body>
+<a class="skip-link" href="#main" data-es="Saltar al contenido">Skip to content</a>
+<div class="sysline" role="status" aria-label="System status">
+  <span class="sysline__item"><span data-es="SIS">SYS</span> ▸ <span class="sysline__value sysline__value--nominal" data-field="sys.status" ><span data-es="NOMINAL">NOMINAL</span></span></span>
+  <span class="sysline__item"><span data-es="ENLACE">RELAY</span> ▸ <span class="sysline__value sysline__value--nominal" ><i class="status-dot status-dot--pulse"></i> <span data-es="EN LÍNEA">ONLINE</span></span></span>
+  <span class="sysline__item">BUILD ▸ <span class="sysline__value" data-field="app.version">0.9.2</span></span>
+  <span class="sysline__item sysline__item--end"><span data-es="TELEMETRÍA">TELEMETRY</span> ▸ <span class="sysline__value sysline__value--offline" data-field="instance.telemetry"><span data-es="DESACTIVADA">OFF</span></span></span>
+</div>
+<header class="site-header">
+  <a class="site-header__brand" href="H-01.html" data-action="go-home" aria-label="4TL45-9000, home">4TL45-9000</a>
+  
+  <div class="site-header__actions">
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button class="lang-switch__opt" type="button" aria-pressed="true" data-action="set-lang" data-lang="en">EN</button><button class="lang-switch__opt" type="button" aria-pressed="false" data-action="set-lang" data-lang="es">ES</button>
+    </div>
+    <a class="btn btn--ghost" href="H-04.html" data-action="sign-in" data-when-not="signed-in" data-es="INICIAR SESIÓN">SIGN IN</a>
+    <span class="site-header__user" data-when="signed-in" hidden><span data-es="WARDEN">WARDEN</span> <strong data-field="warden.name">M. HALE</strong></span>
+    <button class="btn btn--ghost" type="button" data-action="sign-out" data-when="signed-in" hidden data-es="CERRAR SESIÓN">SIGN OUT</button>
+    <a class="btn btn--secondary" href="#" data-action="open-warden-console" data-es="CONSOLA DEL WARDEN">WARDEN CONSOLE</a>
+  </div>
+</header>
+
+<main id="main" class="page">
+  <article class="doc">
+    <a class="btn btn--ghost doc__back" href="H-01.html" data-action="go-home"><span class="icon icon--glyph" aria-hidden="true">◂</span><span data-es="VOLVER AL INICIO">BACK TO HOME</span></a>
+    <div class="doc__meta"><span data-es="ACTUALIZADO">UPDATED</span> <time datetime="2026-09-01" data-field="privacy.updatedAt">2026-09-01</time></div>
+    <h1 class="doc__title" data-es="PRIVACIDAD">PRIVACY</h1>
+    <p class="doc__lede" data-es="Lo que recoge esta instancia de 4TL45-9000. Algunas partes dependen de cómo la configuró su propietario; están marcadas.">What this instance of 4TL45-9000 collects. Some parts depend on how its owner configured it; those are marked.</p>
+    <div class="notice notice--offline">
+      <svg class="icon" data-icon="act.lock" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges"><rect x="6" y="2" width="4" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="3" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="3" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="4" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="4" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="5" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="5" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="5" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="10" y="6" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="7" width="10" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="8" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="9" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="10" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="10" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="10" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="11" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="7" y="11" width="2" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="11" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="12" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="12" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="13" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="12" y="13" width="1" height="1" fill="var(--px-3, #33ff33)"></rect><rect x="3" y="14" width="10" height="1" fill="var(--px-3, #33ff33)"></rect></svg>
+      <div class="notice__body">
+        <span class="notice__title"><span data-es="TELEMETRÍA DE ESTA INSTANCIA:">THIS INSTANCE'S TELEMETRY:</span> <span data-field="instance.telemetry">OFF</span></span>
+        <span class="notice__text" data-es="No se envían datos de uso. No hay cookies de seguimiento ni publicidad.">No usage data is sent. There are no tracking or advertising cookies.</span>
+      </div>
+    </div>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col" data-es="DATO">DATA</th><th scope="col" data-es="QUÉ">WHAT</th><th scope="col" data-es="CONSERVACIÓN">KEPT FOR</th></tr></thead>
+        <tbody>
+          <tr data-list="privacy.items"><td class="data-table__primary">Room contents<br><span class="tag tag--fixed" data-es="SEGÚN CONFIG.">DEPENDS ON CONFIG</span></td><td>Characters, map, messages, rolls, notes</td><td data-field="privacy.retention">While the room exists. One-shots are deleted 24 h after last activity unless the Warden keeps them.</td></tr>
+          <tr data-list="privacy.items"><td class="data-table__primary">Seat token</td><td>A random ID in your browser’s local storage so you can rejoin</td><td data-field="privacy.retention">Until you leave the room or clear site data.</td></tr>
+          <tr data-list="privacy.items"><td class="data-table__primary">Warden email</td><td>Only if you sign in</td><td data-field="privacy.retention">Until you delete your account.</td></tr>
+          <tr data-list="privacy.items"><td class="data-table__primary">Server logs<br><span class="tag tag--fixed" data-es="SEGÚN CONFIG.">DEPENDS ON CONFIG</span></td><td>IP address, time, page requested</td><td data-field="privacy.retention">7 days, for abuse prevention.</td></tr>
+          <tr data-list="privacy.items"><td class="data-table__primary">Usage telemetry<br><span class="tag tag--fixed" data-es="SEGÚN CONFIG.">DEPENDS ON CONFIG</span></td><td>Anonymous counts of features used</td><td data-field="privacy.retention">Not collected on this instance.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="prose">
+      <h2>No accounts for players</h2>
+      <p>Crew join with a room code and a callsign. Nothing about a player leaves the room they joined.</p>
+      <h2>Your choices</h2>
+      <ul>
+        <li>Leave a room from <strong>CONFIG → LEAVE ROOM</strong> to remove your seat token.</li>
+        <li>Wardens can delete any room from the vessel registry. Deletion is immediate.</li>
+        <li>Signed-in Wardens can delete their account and email from Settings.</li>
+      </ul>
+      <h2>Contact</h2>
+      <p>This instance is run by <span data-field="instance.owner">the Kestrel Drift table</span>. Write to <a href="mailto:owner@example.com" data-field="instance.contact">owner@example.com</a>.</p>
+    </div>
+  </article>
+</main>
+<footer class="site-footer">
+  <a href="H-07.html" data-action="open-privacy" data-es="PRIVACIDAD">PRIVACY</a>
+  <span class="site-footer__disclaimer" data-es="No oficial. Compatible con Mothership® RPG.">Unofficial. Compatible with Mothership® RPG.</span>
+  <span data-field="app.version">v0.9.2</span>
+  <span class="telemetry telemetry--off" data-field="instance.telemetry"><i class="status-dot"></i><span data-es="TELEMETRÍA: DESACTIVADA">TELEMETRY: OFF</span></span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-page="H-08" data-state="default" data-states="default" data-contrast="normal" data-fx="full" data-text="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H-08 · Not found · 4TL45-9000</title>
+<link rel="stylesheet" href="../styles/review-fonts.css"><!-- REVIEW ONLY: remove when fonts are self-hosted -->
+<link rel="stylesheet" href="../styles/tokens.css">
+<link rel="stylesheet" href="../styles/components.css">
+<script src="../demo/demo.js" defer></script><!-- DEMO ONLY: state switcher -->
+</head>
+<body>
+<a class="skip-link" href="#main" data-es="Saltar al contenido">Skip to content</a>
+<div class="sysline" role="status" aria-label="System status">
+  <span class="sysline__item"><span data-es="SIS">SYS</span> ▸ <span class="sysline__value sysline__value--nominal" data-field="sys.status" ><span data-es="NOMINAL">NOMINAL</span></span></span>
+  <span class="sysline__item"><span data-es="ENLACE">RELAY</span> ▸ <span class="sysline__value sysline__value--nominal" ><i class="status-dot status-dot--pulse"></i> <span data-es="EN LÍNEA">ONLINE</span></span></span>
+  <span class="sysline__item">BUILD ▸ <span class="sysline__value" data-field="app.version">0.9.2</span></span>
+  <span class="sysline__item sysline__item--end"><span data-es="TELEMETRÍA">TELEMETRY</span> ▸ <span class="sysline__value sysline__value--offline" data-field="instance.telemetry"><span data-es="DESACTIVADA">OFF</span></span></span>
+</div>
+<header class="site-header">
+  <a class="site-header__brand" href="H-01.html" data-action="go-home" aria-label="4TL45-9000, home">4TL45-9000</a>
+  
+  <div class="site-header__actions">
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button class="lang-switch__opt" type="button" aria-pressed="true" data-action="set-lang" data-lang="en">EN</button><button class="lang-switch__opt" type="button" aria-pressed="false" data-action="set-lang" data-lang="es">ES</button>
+    </div>
+    <a class="btn btn--ghost" href="H-04.html" data-action="sign-in" data-when-not="signed-in" data-es="INICIAR SESIÓN">SIGN IN</a>
+    <span class="site-header__user" data-when="signed-in" hidden><span data-es="WARDEN">WARDEN</span> <strong data-field="warden.name">M. HALE</strong></span>
+    <button class="btn btn--ghost" type="button" data-action="sign-out" data-when="signed-in" hidden data-es="CERRAR SESIÓN">SIGN OUT</button>
+    <a class="btn btn--secondary" href="#" data-action="open-warden-console" data-es="CONSOLA DEL WARDEN">WARDEN CONSOLE</a>
+  </div>
+</header>
+
+<main id="main" class="error-page">
+  <span class="kicker" data-es="ERROR DE NAVEGACIÓN">NAVIGATION FAULT</span>
+  <p class="error-page__code" aria-hidden="true">404</p>
+  <h1 class="error-page__title" data-es="NO EXISTE ESE SECTOR">NO SUCH SECTOR</h1>
+  <p class="error-page__text" data-es="La página que buscas no está en esta nave. Puede que el enlace esté mal escrito o que la hayan retirado.">The page you asked for isn't on this ship. The link may be mistyped, or the page was retired.</p>
+  <a class="btn btn--primary btn--lg frame" href="H-01.html" data-action="go-home"><span class="icon icon--glyph" aria-hidden="true">◂</span><span data-es="VOLVER AL INICIO">BACK TO HOME</span></a>
+</main>
+<footer class="site-footer">
+  <a href="H-07.html" data-action="open-privacy" data-es="PRIVACIDAD">PRIVACY</a>
+  <span class="site-footer__disclaimer" data-es="No oficial. Compatible con Mothership® RPG.">Unofficial. Compatible with Mothership® RPG.</span>
+  <span data-field="app.version">v0.9.2</span>
+  <span class="telemetry telemetry--off" data-field="instance.telemetry"><i class="status-dot"></i><span data-es="TELEMETRÍA: DESACTIVADA">TELEMETRY: OFF</span></span>
+</footer>
+</body>
+</html>
