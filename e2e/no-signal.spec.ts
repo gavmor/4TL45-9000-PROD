@@ -12,9 +12,12 @@ test.beforeEach(async ({ page, context, baseURL }) => {
 });
 
 /** A room with a seated Marine one wound from max (Wounds 1 / 2); this browser holds that seat, on the terminal. The Warden's death saves and their outcome prompts are listed. */
-async function aboard(page: Page, context: Parameters<typeof enterRoom>[1], baseURL: string, name: string) {
+async function aboard(page: Page, context: Parameters<typeof enterRoom>[1], baseURL: string, name: string, book = true) {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { warden, code } = await enterRoom(page, context, baseURL, name);
+  // PRD #91: these rooms play THE BOOK, so the Warden reads each entry and the terminal fills in nothing; `book`
+  // false keeps a pack's own tables (the catalog server's invented ones).
+  if (book) expect(await warden.emit("room:settings", { bookTables: true })).toEqual({ ok: true });
   const saves: number[] = [];
   const prompts: string[] = [];
   warden.socket.on("room:event", (e: { fact: { t: string; deathSave?: { result: number }; prompt?: { id: string; kind: string } } }) => {
@@ -68,7 +71,7 @@ test("C-03-no-signal: dying is dead hardware until CHECK VITALS shows the d10; d
   expect(await brandt.emit("vitals:check", { characterId: moth.characterId })).toMatchObject({ ok: true });
   await expect(signal.locator(".label")).toHaveText("VITALS CHECKED · DEATH SAVE D10");
   await expect(signal.locator(".die")).toHaveText(String(saves.at(-1)));
-  await expect(signal.locator(".pack-slot")).toHaveText(`DEATH SAVE ${saves.at(-1)}The Warden reads this result from the table and applies what it means.`);
+  await expect(signal.locator(".pack-slot")).toHaveText(`DEATH SAVE ${saves.at(-1)}Read entry ${saves.at(-1)} in the book: Player's Survival Guide v1.2, p. 29.`);
 
   // The Warden's outcome: dead. The file goes grey, and the way on is C-02.
   await expect.poll(() => prompts.length).toBe(1);
@@ -86,7 +89,7 @@ test.describe("with a death table", () => {
   test.use({ baseURL: process.env.E2E_CATALOG_URL });
 
   test("C-03-no-signal: the d10 shows the pack entry; an outcome that keeps the character alive lifts the screen", async ({ page, context, baseURL }) => {
-    const { warden, moth, saves, prompts } = await aboard(page, context, baseURL!, "PULSE");
+    const { warden, moth, saves, prompts } = await aboard(page, context, baseURL!, "PULSE", false);
     const signal = page.getByRole("dialog", { name: "VITALS: NO SIGNAL" });
     expect(await warden.emit("vitals:check", { characterId: moth.characterId })).toMatchObject({ ok: true });
     await expect(signal.locator(".pack-slot__title")).toHaveText(`DEATH SAVE ${saves.at(-1)} · A THREAD OF PULSE`);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { TCharacter, TRoomState } from "@4tl45/shared";
+import { type TCharacter, type TRoomState, tablesOf } from "@4tl45/shared";
 import { t } from "../i18n.js";
 import type { Patch } from "./crew-editor.js";
 import { newId } from "./crew-tables.js";
@@ -88,7 +88,7 @@ export function useCreation({ c, state, send, warden, manualKit, onStep }: {
       setPicks(picksOf(c, cls));
       setRows(rowsOf(c, cls, newId));
     }
-    if (at === "kit") setManual(!hasTables(pack, c.classId));
+    if (at === "kit") setManual(!hasTables(tablesOf(pack, state.room.settings), c.classId));
     if (at === "identity") {
       setName(unnamed(c, state) && !named ? "" : c.name);
       setPronouns(c.pronouns);

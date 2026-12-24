@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { entryAt } from "./pack.js";
+import { entryAt, tablesOf } from "./pack.js";
 import { Character, Id, type TCharacter } from "./entities.js";
 import type { Fact } from "./facts.js";
 import { type CharacterCtx, blankSheet, characterOf, creating, loadoutOf, mine, rollFacts, rolled, tableRoll } from "./character-intents.js";
@@ -73,7 +73,7 @@ function throwStep(ctx: CharacterCtx, c: TCharacter, step: TStep, again: boolean
     case "loadout": {
       // d10 on the class's table (§5.12 step 8). In creation the gear is the loadout's: a re-roll replaces it whole.
       const roll = tableD10(ctx.rng);
-      const entry = entryAt(ctx.pack?.tables.loadouts?.[c.classId], roll);
+      const entry = entryAt(tablesOf(ctx.pack, ctx.state.room.settings)?.loadouts?.[c.classId], roll);
       if (!entry) throw new IntentError("NO_TABLE");
       // A loadout carries gear; anything else in its entry is ignored (no die rolls off the log).
       const kit = entry.effects.filter((e) => e.type === "armor" || e.type === "weapon" || e.type === "item");
@@ -87,7 +87,7 @@ function throwStep(ctx: CharacterCtx, c: TCharacter, step: TStep, again: boolean
     case "patch": {
       // d100 each (§5.12 step 8); the entry's title is the keepsake.
       const roll = d100(ctx.rng).value;
-      const entry = entryAt(ctx.pack?.tables[tableOf(step)], roll);
+      const entry = entryAt(tablesOf(ctx.pack, ctx.state.room.settings)?.[tableOf(step)], roll);
       if (!entry) throw new IntentError("NO_TABLE");
       rolls = [tableRoll(ctx, c, step, "d100", roll, tableOf(step))];
       patch = { [step]: entry.title.en.slice(0, 80) };

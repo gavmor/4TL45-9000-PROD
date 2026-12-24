@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { enterRoom, holdOutgoing, preRolled, seated, offsiteGuard } from "./console.js";
 
@@ -14,11 +16,13 @@ test.beforeEach(async ({ page, context, baseURL }) => {
 /** A room with one seated Marine and a live session; the browser on OPS. */
 async function table(page: Page, context: BrowserContext, baseURL: string, name: string) {
   const { warden, code, roomId } = await enterRoom(page, context, baseURL, name);
+  // PRD #91: this room plays THE BOOK, so the Warden reads each entry and the terminal fills in nothing.
+  expect(await warden.emit("room:settings", { bookTables: true })).toEqual({ ok: true });
   const moth = await seated(baseURL, code, "MOTH", "DESHAWN OKAFOR");
   expect(await warden.emit("session:start")).toEqual({ ok: true });
   await page.goto(`/warden/room/${roomId}/ops`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/OPS/);
-  return { warden, moth, code };
+  return { warden, moth, code, roomId };
 }
 
 test("W-03: a hit previewed and applied, its wound prompt confirmed, the feed, Stress, dice and the encounter", async ({ page, context, baseURL }) => {
@@ -45,9 +49,10 @@ test("W-03: a hit previewed and applied, its wound prompt confirmed, the feed, S
   await expect(card.locator(".vital").first()).toContainText(`${health - 1}/ ${health}`);
   await expect(page.locator(".roll-feed")).toContainText("WOUND · GUNSHOT");
 
-  // The wound waits in PROMPTS (the generic pack has no table); Shift ↵ confirms the top one.
+  // The wound waits in PROMPTS, to be read in the book (THE BOOK, with its page); Shift ↵ confirms the top one.
   const prompt = page.locator(".prompt").filter({ hasText: "WOUND" });
-  await expect(prompt).toContainText("NO ENTRY IN THIS PACK");
+  await expect(prompt).toContainText("IN THE BOOK");
+  await expect(prompt).toContainText("Player's Survival Guide v1.2, p. 29");
   await page.keyboard.press("Shift+Enter");
   await expect(page.getByText("NO PROMPTS WAITING")).toBeVisible();
 
@@ -83,6 +88,33 @@ test("W-03: a hit previewed and applied, its wound prompt confirmed, the feed, S
   await expect(page.getByRole("button", { name: /START ENCOUNTER/ })).toBeVisible();
   warden.socket.close();
   moth.socket.close();
+});
+
+test("W-03 on the terminal's own tables (PRD #91): ROOM's switch turns THE BOOK off; a wound's prompt shows our entry and the book's page", async ({ page, context, baseURL }) => {
+  const { warden, moth, roomId } = await table(page, context, baseURL!, "OWN TABLES");
+  await page.goto(`/warden/room/${roomId}/room`);
+  const book = page.getByRole("switch", { name: "PLAY THE BOOK'S TABLES" });
+  await expect(book).toHaveAttribute("aria-checked", "true");
+  await book.click();
+  await expect(book).toHaveAttribute("aria-checked", "false");
+  await page.goto(`/warden/room/${roomId}/ops`);
+  const card = page.locator(".crew-card").filter({ hasText: "DESHAWN OKAFOR" });
+  await expect(card).toContainText("ONLINE");
+  const health = Number((await card.locator(".vital").first().locator(".vital__value small").textContent())!.replace(/\D/g, ""));
+  await page.keyboard.press("d");
+  const drawer = page.getByRole("dialog", { name: "APPLY DAMAGE" });
+  await drawer.getByLabel("DAMAGE", { exact: true }).fill(String(health + 1));
+  await drawer.getByRole("radio", { name: "GUNSHOT" }).click();
+  await page.keyboard.press("Control+Enter");
+  await expect(drawer).toHaveCount(0);
+  // One of the public pack's own gunshot entries, with the book's page beside the roll: nothing to look up.
+  const pack = JSON.parse(readFileSync(join(__dirname, "../content-packs/generic/pack.json"), "utf8")) as { tables: { wounds: { gunshot: { title: { en: string } }[] } } };
+  const prompt = page.locator(".prompt").filter({ hasText: "WOUND" });
+  await expect(prompt).toContainText("Player's Survival Guide v1.2, p. 29");
+  const text = (await prompt.textContent()) ?? "";
+  expect(pack.tables.wounds.gunshot.some((e) => text.includes(e.title.en))).toBe(true);
+  await expect(prompt).not.toContainText("IN THE BOOK");
+  for (const x of [warden, moth]) x.socket.close();
 });
 
 test("W-03: a demand answered, a panic called and adjusted, an overflow picked, a death save behind CHECK VITALS", async ({ page, context, baseURL }) => {
@@ -122,7 +154,7 @@ test("W-03: a demand answered, a panic called and adjusted, an overflow picked, 
   await expect(due).toHaveCount(0);
   await expect(page.locator(".roll-feed")).toContainText("PANIC CHECK [+]");
 
-  // The result has no table entry in the generic pack: ADJUST writes one effect, Stress +1, which overflows.
+  // The result is the book's to read (THE BOOK): ADJUST writes one effect, Stress +1, which overflows.
   const result = page.locator(".prompt").filter({ hasText: "PANIC RESULT" });
   await result.getByRole("button", { name: /ADJUST/ }).click();
   await result.getByLabel("Add an effect").selectOption("stress");

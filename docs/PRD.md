@@ -873,7 +873,7 @@ Issue #13, decision #89. Built in four phases, each tested by Andrés before the
 | Backups | Litestream 0.5.x sidecar → S3 or R2 | Decision #27; pinned version |
 | Build | Vite (client), tsup (server bundled into **one file** with every dependency inlined) | See the §11.3 lessons |
 | Tests | Vitest 4, Playwright, custom load and drill scripts | Decision #28, behavior-first |
-| CI/CD | GitHub Actions: check job + image smoke job; release to GHCR on `v*` tags | Needs a GitHub remote (none exists yet) |
+| CI/CD | GitHub Actions: check job + image smoke job; a `v*` tag runs CI; the image goes to GHCR by hand (#90) | Needs a GitHub remote (none exists yet) |
 | Hosting | v1: Docker on Andrés' machine behind Cloudflare Tunnel. Later: AWS as an SAA-C03 lab | See §10.13 |
 
 ### 10.2 Repository layout (this folder)
@@ -1231,7 +1231,7 @@ CREATE TABLE resume_tokens (token TEXT PRIMARY KEY, room_id TEXT NOT NULL, seat_
 - **Load and drill:** `pnpm load` (10 × 6, p95 < 500 ms); `pnpm drill` (Litestream restore; needs `LITESTREAM=<binary>`).
 - **CI job `check`:** install → `pnpm audit --prod` → lint → typecheck → `i18n:check` → `pack:guard` → test → build → load → e2e (upload the report on failure).
 - **CI job `image`:** build the image, run it, smoke-test `/healthz`, `/warden`, the Socket.IO polling handshake, and `/api/privacy` reporting analytics false.
-- **Release:** `v*` tags → GHCR (`:version`, `:major.minor`, `:latest`).
+- **Release:** a `v*` tag runs CI; the maintainer then pushes the image to GHCR (`:version`, `:major.minor`, `:latest`; #90).
 
 ---
 
@@ -1439,6 +1439,7 @@ It then **waits**. The gate's outcome (approved, or approved with changes, with 
 | Full tactical combat (line of sight, initiative) | Decision #1 |
 | AWS migration ADR and execution | After v1 (§10.13) |
 | Curated recorded audio presets (AUD-04) | Decision #70: after Gate 4; the procedural set and the Warden's uploads cover v1 |
+| **A pack builder**: make, add and share content packs from the app | Decision #91: later, after the three phases of original tables. Today a pack is a `pack.json` mounted by the host (§6) |
 
 ---
 
@@ -1542,6 +1543,8 @@ It then **waits**. The gate's outcome (approved, or approved with changes, with 
 | 87 | Crew sight opens the fog (2026-11-17) | Andrés, GitHub issue #11, from a menu: a player's token reveals the room it is in, by default; the switch is per crew token (NO VISION), not per deck. the developer's defaults: a hidden crew token reveals nothing (it would tell the players where it is), and a zone once seen stays revealed, as an opened door's does. MAP-16 |
 | 88 | The mailbox (2026-11-18) | Andrés, GitHub issue #12 and a menu: an in-fiction FROM, read receipts and RECALL, mail belongs to the current character, 4 files of 2 MB (PDF and text besides pictures). The screens are built in COMMS' look without a design board, shown to Andrés for his OK; a restore leaves the mail; EXPORT ROOM doesn't carry it; COM-05's export includes it. the developer's defaults: ALL CREW is the characters in play on a seat (a pre-rolled one with no seat gets nothing), a recipient never sees who else got it. COM-06…08 |
 | 89 | Puzzles (2026-11-18) | Andrés, GitHub issue #13 and menus: puzzles live in W-05 MAP (a map token is where a puzzle is reached), built in MAP's look without a design board and shown at each phase; Stress or damage on failure at once or after the Warden's CONFIRM, set per puzzle; a puzzle starts from ARM, or from a player's ACCESS on a linked token that the Warden approves; the library is per room; one solver, the others watch; the clock pauses while the solver is offline; the clue card shows on its holders' screens and can also go as mail; a takeover with a PUZZLE tab to come back; a linked token shows a lock. Delivered phase by phase. Phase 2 (2026-11-19, menus): PASSWORD's words typed or filled from a built-in list per language, its password set or random; its HINT strikes a wrong word; WIRES' wrong cut is set per puzzle (a try, seconds or fail); the clue card holds text, a picture and, optionally, the run's answer. 2026-11-19 (Andrés): any token but crew or an NPC can have a puzzle, set from the token picked on the map. Phase 3 (2026-11-20, menus): DIALS are felt for free (letting go of a dial tells its band: COLD, WARM, HOT or SET, never a number) and only TRY uses a try; the solver starts ROLL FOR A HINT and ROLL INSTEAD from the puzzle screen; an outcome's Stress is a number and its damage dice, through the engine. Phase 3 done by Andrés' word (2026-11-21). Phase 4 (menus): EXPORT (one, or ALL) and IMPORT in the PUZZLES library as `.puzzle.json`, the library inside EXPORT ROOM / IMPORT ROOM; map links matched by name; clue pictures inside the file; the examples listed as EXAMPLES under the library, ADD copies one. the developer's defaults: one run per crew member and 4 per room, a run copies its template, ACCESS is one request per seat, the LOG line reaches only the Warden and the run's people. PUZ-01…11 |
+| 90 | Images published by hand (2026-12-24) | Andrés: the public repository `4TL45-9000-PROD` carries each release, and its image is built from that release's tag and pushed to GHCR (`ghcr.io/gixar/4tl45-9000`: `:version`, `:major.minor`, `:latest`) by the maintainer, once the tag's CI is green. The package can't take a push from that repository's workflow, so `release.yml` runs CI on the tag and publishes nothing |
+| 91 | Original tables and page references (2026-12-24) | Andrés, from menus: the public pack gets the terminal's **own tables** for everything the core manual (Player's Survival Guide v1.2) covers, so a table without the book plays a complete game. Our own ideas, words and effects on the 1e dice (same ranges, low rolls mild, high rolls dire), never the book's text or its per-entry mechanics; terse terminal voice, grim; EN and ES. The PSG is free to download, not to republish, so its text stays out (OQ-1 still holds). Each table names the book's page (a fact), and a room setting **THE BOOK** (`bookTables`) plays the book's tables instead: a roll shows its entry number and page, the terminal fills in no effects, and the Warden applies the result with ADJUST (`tablesOf` is the one way any code reads a table). Written in three phases, each reviewed by Andrés before it ships: A, panic, wounds, death and the trauma texts; B, loadouts, trinkets and patches; C, weapons, armor and skill descriptions. `pack:guard` checks every phase against the private pack. A pack builder comes later (§13) |
 
 ---
 

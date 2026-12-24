@@ -6,6 +6,9 @@ import { DiceFormula, Effect, Env, SaveKey, StatKey, Sting, Text, Tier, WoundTyp
 // pack is committed; the private `mothership-1e` pack never is (§6.4).
 
 const Key = z.string().regex(/^[a-z0-9-]{1,24}$/);
+/** The tables a book page can be given for (PRD #91). */
+const BookTable = z.enum(["panic", "wounds", "death", "trauma", "loadouts", "trinkets", "patches", "skills", "catalog"]);
+export type TBookTable = z.infer<typeof BookTable>;
 
 const TableEntry = z.object({
   from: z.number().int(),
@@ -85,8 +88,20 @@ export const ContentPack = z.object({
   /** PUZ-11: example puzzles, each in its language; the console's EXAMPLES lists them, ADD copies one into the library. */
   puzzles: z.array(z.object({ locale: z.enum(["en", "es"]), puzzle: SharedPuzzle }).strict()).max(40).optional(),
   /** Metres. */
-  rangeBands: z.object({ adjacent: z.number().positive(), close: z.number().positive(), long: z.number().positive() })
+  rangeBands: z.object({ adjacent: z.number().positive(), close: z.number().positive(), long: z.number().positive() }),
+  /**
+   * PRD #91: the book whose tables these stand in for, and the page each one is on there (a fact, not its text): shown
+   * beside a roll, and all a room playing THE BOOK gets.
+   */
+  book: z.object({ title: z.string().min(1).max(60), pages: z.partialRecord(BookTable, z.string().min(1).max(12)) }).optional()
 });
+
+/**
+ * The tables a room plays: the pack's, or none in a room playing THE BOOK (#91), where a roll shows its entry number and
+ * the book's page and the Warden applies the result. Every table read goes through here, on the server and the client.
+ */
+export const tablesOf = (pack: { tables: TContentPack["tables"] } | null | undefined, settings: { bookTables?: boolean | undefined } | undefined): TContentPack["tables"] | undefined =>
+  settings?.bookTables ? {} : pack?.tables;
 
 export type TContentPack = z.infer<typeof ContentPack>;
 export type TClassDef = z.infer<typeof ClassDef>;

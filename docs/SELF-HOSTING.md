@@ -3,9 +3,12 @@
 One container serves the built client, the API and the live connection; the state is one SQLite file and an upload
 folder under `/data`. Every setting is optional. Every variable is in `.env.example` and PRD Appendix B.
 
+New to this? The README's [Run it](../README.md#run-it) walks through a first run on your own computer, step by step,
+with Docker or without. This page is for running an instance for others.
+
 ## Run it
 
-From the published image, with no clone and nothing to set (once the repository is public; PRD #81):
+From the published image, with no clone and nothing to set (PRD #81):
 
 ```bash
 docker run -d -p 8080:8080 -v 4tl45-data:/data ghcr.io/gixar/4tl45-9000:latest     # http://localhost:8080
@@ -207,16 +210,13 @@ neither set, the server makes no outbound requests for them (`apps/server/test/t
 
 ## Updates
 
-Pushing a `v*` tag publishes `ghcr.io/<owner>/<repo>:<version>`, `:<major>.<minor>` and `:latest`
-(`.github/workflows/release.yml`), once the tagged commit has passed the whole of CI (the release runs it first; a red
-run publishes nothing). To deploy tagged releases, point the compose service at the image instead of
+Each release is published as `ghcr.io/gixar/4tl45-9000:<version>`, `:<major>.<minor>` and `:latest`, built from the
+release's tag once its CI is green (`.github/workflows/release.yml` runs it; PRD #90). To deploy tagged releases, point the compose service at the image instead of
 `build: .` (`docker-compose.release.yml` already does), and let its `update` profile follow it: a maintained
 Watchtower fork (`nickfedor/watchtower`; the original was archived in December 2025) that checks once a day and
 touches only the terminal. It is given the host's Docker socket (`/var/run/docker.sock`), which is control of every
 container on that machine: use the profile only where you would trust such a tool, or the cron instead. A cron running
-`docker compose pull && docker compose up -d` does the same. The package is
-private while the repository is: the day the repository opens, the package's visibility is set to public too (GitHub →
-Packages → 4tl45-9000 → Package settings).
+`docker compose pull && docker compose up -d` does the same.
 
 A new version upgrades the database on its first boot, one step at a time, each all or none. The upgrade is one-way:
 an older image refuses a database a newer one has upgraded (it says so in the log and exits). Litestream's replica

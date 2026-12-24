@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { entryAt } from "./pack.js";
+import { entryAt, tablesOf } from "./pack.js";
 import { Adv, Character, cleanText, Effect, Id, LIMITS, SaveKey, StatKey, type TCharacter, type TPrompt } from "./entities.js";
 import type { Fact } from "./facts.js";
 import { type CharacterCtx, characterOf, creating, isGone, isInPlay, liveCharacterOf, logRoll, mine, playerSeat, reseat } from "./character-intents.js";
@@ -94,7 +94,7 @@ function rollPanic(ctx: CharacterCtx, c: TCharacter, pr: TPrompt, p: z.infer<(ty
   // One roll answers every panic check the character had waiting: a called one and their own request (PAN-07).
   for (const x of s.prompts) if (x.characterId === c.id && panicWaiting(x)) facts.push({ t: "prompt:resolved", promptId: x.id });
   if (r.entry !== null) {
-    const entry = entryAt(ctx.pack?.tables.panic, r.entry);
+    const entry = entryAt(tablesOf(ctx.pack, ctx.state.room.settings)?.panic, r.entry);
     facts.push(...raise(ctx, c, "panic", "panicked", { stage: "effects", entry: r.entry, effects: entry?.effects ?? [] }, roll.id));
     // §5.8: when a Marine panics, the crew close to them make Fear Saves.
     if (traumaOf(ctx, c) === "marine") facts.push(...raise(ctx, c, "trauma", "marine", { trauma: "marine" }, roll.id));

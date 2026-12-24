@@ -4,7 +4,7 @@
 #   docker compose -f docker-compose.release.yml --profile update up -d     the same, and it follows new releases
 #
 # Save this one file anywhere and run it there. Settings are optional: put the ones you want in a .env beside it
-# (.env.example lists them all). The image is published when the repository opens.
+# (.env.example lists them all). A first run step by step: the README's "Run it".
 
 services:
   terminal:

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { type TCharacter, type TContentPack, type TRoomState, DiceFormula, PLAY_FIELDS, keepMark, loadoutOf } from "@4tl45/shared";
+import { type TCharacter, type TContentPack, type TRoomState, DiceFormula, PLAY_FIELDS, keepMark, loadoutOf, tablesOf } from "@4tl45/shared";
 import { t, useLocale } from "../i18n.js";
 import { Icon, type IconId } from "../icon.js";
 import type { Patch } from "./crew-editor.js";
@@ -17,8 +17,8 @@ export interface KitError { code: string; part: KitPart | "forgo" }
 export interface KitDraft { armor: string; ap: number; dr: number; weapon: string; damage: string; items: string; trinket: string; patch: string }
 
 /** A pack with every table this class's kit needs rolls it; any one missing and the whole kit is typed. */
-export const hasTables = (pack: TContentPack | null, classId: string) =>
-  Boolean(pack?.tables.loadouts?.[classId]?.length && pack.tables.trinkets?.length && pack.tables.patches?.length);
+export const hasTables = (tables: TContentPack["tables"] | undefined, classId: string) =>
+  Boolean(tables?.loadouts?.[classId]?.length && tables.trinkets?.length && tables.patches?.length);
 export const kitDone = (c: TCharacter) => c.trinket !== "" && c.patch !== "";
 
 export const kitOf = (c: TCharacter): KitDraft => ({
@@ -75,7 +75,7 @@ export function KitStep({ c, state, pack, error, onManual, onForgo }: { c: TChar
         {error.code === "NO_TABLE" && <button className="btn btn--primary btn--compact" type="button" onClick={onManual}><Icon id="act.edit" /><span>{t("wizard.byHand")}</span></button>}
       </>
     );
-  const entry = loadout && entryAt(pack?.tables.loadouts?.[c.classId], loadout.total);
+  const entry = loadout && entryAt(tablesOf(pack, state.room.settings)?.loadouts?.[c.classId], loadout.total);
   const keepsake = (part: "trinket" | "patch", icon: IconId, n: number) => {
     const roll = creationRoll(state, c, part);
     return (

@@ -4,7 +4,7 @@ import { Icon } from "../icon.js";
 import { timeOf } from "./frame.js";
 import { ChipList } from "./ops-effects.js";
 import { CancelButton, Drawer, Outcome } from "./ops-drawers.js";
-import { entryAt, say, usePack, type TableEntry } from "./pack.js";
+import { entryAt, say, type TableEntry, useTables } from "./pack.js";
 
 // ROLL FEED (ROL-01…06): every roll of the session, newest first, filtered; and its detail drawer (W-03-roll).
 
@@ -129,17 +129,16 @@ export function RollFeed({ rolls, filter, onFilter, onOpen }: { rolls: TRollLog[
 }
 
 /** The pack table a roll read: "panic", "wounds:gunshot", "loadouts:marine"… */
-function tableOf(pack: TContentPack | null, table: string): TableEntry[] | undefined {
+function tableOf(tables: TContentPack["tables"] | undefined, table: string): TableEntry[] | undefined {
   const [name, sub] = table.split(":");
-  const t = pack?.tables as Record<string, unknown> | undefined;
+  const t = tables as Record<string, unknown> | undefined;
   const value = name ? t?.[name] : undefined;
   return (sub ? (value as Record<string, TableEntry[]> | undefined)?.[sub] : value) as TableEntry[] | undefined;
 }
 
 export function RollDetail({ roll: r, onClose }: { roll: TRollLog; onClose: () => void }) {
   const locale = useLocale();
-  const pack = usePack();
-  const entry = r.tableRef ? entryAt(tableOf(pack, r.tableRef.table), r.tableRef.entry) : null;
+  const entry = r.tableRef ? entryAt(tableOf(useTables(), r.tableRef.table), r.tableRef.entry) : null;
   const groups = damageGroups(r);
   const pair = (r.kept !== null && r.dice.length > 1) || groups !== null;
   const open = r.visibility === "public";

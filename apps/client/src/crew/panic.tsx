@@ -3,7 +3,7 @@ import { two } from "../api.js";
 import type { TRollLog } from "@4tl45/shared";
 import { t, useLocale } from "../i18n.js";
 import { Icon } from "../icon.js";
-import { entryAt, say, usePack } from "../console/pack.js";
+import { bookPage, entryAt, say, usePack, useTables } from "../console/pack.js";
 import { Layer } from "./layer.js";
 import { Stripes } from "./event.js";
 
@@ -18,12 +18,13 @@ export const isPanic = (r: TRollLog) => r.kind === "panic" && r.outcome !== null
 export function PanicTakeover({ roll: r, onClose, safety }: { roll: TRollLog; onClose: () => void; safety: ReactNode }) {
   const locale = useLocale();
   const pack = usePack();
+  const tables = useTables();
   // The title takes the focus, as on a demand: a key meant for the page behind must not dismiss it unread.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const held = r.outcome === "success";
   const n = r.kept ?? r.total;
-  const entry = !held && r.tableRef ? entryAt(pack?.tables.panic, r.tableRef.entry) : null;
+  const entry = !held && r.tableRef ? entryAt(tables?.panic, r.tableRef.entry) : null;
   const advMark = r.advantage === "adv" ? " · [+]" : r.advantage === "dis" ? " · [−]" : "";
 
   return (
@@ -48,7 +49,7 @@ export function PanicTakeover({ roll: r, onClose, safety }: { roll: TRollLog; on
               <span className="verdict verdict--panic" id="pn-out"><Icon id="roll.panic" className="px-icon px-icon--32" /><span>{t("panic.panic", { n: two(n) })}</span></span>
               <div className="pack-slot">
                 <span className="pack-slot__title">{t("panic.entry", { n: two(n) })}{entry && ` · ${say(entry.title, locale).toUpperCase()}`}</span>
-                <span>{entry ? say(entry.text, locale) : t("panic.noEntry")}</span>
+                <span>{entry ? say(entry.text, locale) : bookPage(pack, "panic") ? t("book.read", { n: two(n), page: bookPage(pack, "panic") ?? "" }) : t("panic.noEntry")}</span>
               </div>
             </>
           )}

@@ -17,6 +17,8 @@ type Seated = Awaited<ReturnType<typeof seated>>;
 async function table(page: Page, browser: Browser, context: Parameters<typeof enterRoom>[1], baseURL: string, name: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { warden, code, roomId } = await enterRoom(page, context, baseURL, name);
+  // PRD #91: this room plays THE BOOK, so the Warden writes each table result's effects; the terminal fills in nothing.
+  expect(await warden.emit("room:settings", { bookTables: true })).toEqual({ ok: true });
   // Creation in the book's order, every die the server's (the screens for it: character.spec.ts).
   const moth = await seated(baseURL, code, "MOTH", "DESHAWN OKAFOR");
   expect(await warden.emit("session:start")).toEqual({ ok: true });
@@ -79,7 +81,7 @@ test("M3 exit: creation → roll → critical failure → panic confirmed → it
   await takeover.getByRole("button", { name: "UNDERSTOOD" }).click();
   await expect(takeover).toBeHidden();
 
-  // The panic's effects: the generic pack has no table, so the Warden writes one (Stress +1) and confirms it; the
+  // The panic's effects: THE BOOK, so the Warden writes one (Stress +1) and confirms it; the
   // player's sheet shows it.
   expect(await warden.emit("character:update", { characterId: moth.characterId, patch: { stress: { current: 10, min: 2 } } })).toEqual({ ok: true });
   await expect(stressOf(crew)).toHaveText("10");

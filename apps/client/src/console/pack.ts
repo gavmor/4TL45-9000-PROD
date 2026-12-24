@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import type { TContentPack } from "@4tl45/shared";
-import type { Locale } from "../i18n.js";
+import { type TBookTable, type TContentPack, tablesOf } from "@4tl45/shared";
+import { type Locale, t } from "../i18n.js";
 import { savedSeat } from "../crew/seat.js";
+import { useLive } from "./live.js";
 
 // The server's content pack (PRD §6): class names, table entries and cover presets for the console. Fetched once a
-// page; the generic pack has no tables, so every lookup can come back empty. A private pack reaches only a Warden
+// page; a pack may lack a table and a room playing THE BOOK has none (PRD #91), so every lookup can come back empty. A private pack reaches only a Warden
 // signed in by email and their rooms' seats (PRD #78): a phone shows its seat's resume token, anyone else gets the
 // generic pack.
 
@@ -28,6 +29,21 @@ export function usePack(): TContentPack | null {
     };
   }, []);
   return value;
+}
+
+/**
+ * The tables the room in view plays (PRD #91): the pack's, or none while it plays THE BOOK, when a roll shows its entry
+ * number and the book's page instead. Read tables through this, never `pack.tables`.
+ */
+export function useTables(): TContentPack["tables"] | undefined {
+  const p = usePack();
+  return tablesOf(p, useLive().state?.room.settings);
+}
+
+/** Where the book prints `table` ("Player's Survival Guide v1.2, p. 21"), or null when the pack names no page for it. */
+export function bookPage(p: TContentPack | null, table: TBookTable): string | null {
+  const page = p?.book?.pages[table];
+  return page ? t("book.page", { title: p.book!.title, page }) : null;
 }
 
 /** Pack text in this language; a pack's Spanish is optional. */

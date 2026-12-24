@@ -118,7 +118,9 @@ export const RoomSettings = z.object({
   selfDamage: z.boolean(),
   defaultRollVisibility: z.enum(["public", "warden"]),
   /** Issue #6: the skills a typed skill field suggests, in the Warden's words (never enforced). Absent in older rooms. */
-  skills: z.array(z.string().min(1).max(LIMITS.roomSkills.chars)).max(LIMITS.roomSkills.entries).optional()
+  skills: z.array(z.string().min(1).max(LIMITS.roomSkills.chars)).max(LIMITS.roomSkills.entries).optional(),
+  /** PRD #91, THE BOOK: the room plays the book's own tables, so a roll shows its entry and page, never the pack's. Absent: off. */
+  bookTables: z.boolean().optional()
 });
 /** A new room's settings. */
 export const DEFAULT_SETTINGS: z.infer<typeof RoomSettings> = { sheetLock: false, selfDamage: false, defaultRollVisibility: "public" };

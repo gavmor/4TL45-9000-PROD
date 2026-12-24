@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DiceFormula, keepMark, LIMITS, loadoutOf, PLAY_FIELDS, type TCharacter, type TRoomState } from "@4tl45/shared";
+import { DiceFormula, keepMark, LIMITS, loadoutOf, PLAY_FIELDS, type TCharacter, type TRoomState, tablesOf } from "@4tl45/shared";
 import { t, useLocale } from "../i18n.js";
 import { Icon, type IconId } from "../icon.js";
 import type { useCreation } from "../console/creation.js";
@@ -86,7 +86,7 @@ export function KitRolls({ c, state, w }: { c: TCharacter; state: TRoomState; w:
   // What was rolled before this step opened shows still; what lands while it is open lands with the dice.
   const [before] = useState(() => ({ loadout: choice !== null, trinket: c.trinket !== "", patch: c.patch !== "" }));
   const loadout = creationRoll(state, c, "loadout");
-  const entry = loadout && entryAt(w.pack?.tables.loadouts?.[c.classId], loadout.total);
+  const entry = loadout && entryAt(tablesOf(w.pack, state.room.settings)?.loadouts?.[c.classId], loadout.total);
   const parts: { key: "loadout" | "trinket" | "patch"; icon: IconId; die: string; done: boolean }[] = [
     { key: "loadout", icon: "item.crate", die: "D10", done: choice !== null },
     { key: "trinket", icon: "item.trinket", die: "D100", done: c.trinket !== "" },

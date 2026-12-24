@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { entryAt } from "./pack.js";
+import { entryAt, tablesOf } from "./pack.js";
 import { DiceFormula, Id, type TCharacter, WoundType } from "./entities.js";
 import type { Fact } from "./facts.js";
 import { type CharacterCtx, characterOf, logRoll, mine } from "./character-intents.js";
@@ -70,7 +70,7 @@ export function hit(ctx: CharacterCtx, c: TCharacter, amount: number, p: HitKind
   if (r.armorDestroyed && c.armor) patch.armor = { ...c.armor, destroyed: true };
   if (Object.keys(patch).length) facts.push({ t: "character:patched", characterId: c.id, patch });
   // DMG-03: every wound roll is the table's, read on the damage type's column; its effects wait for the Warden.
-  const column = ctx.pack?.tables.wounds?.[p.woundType];
+  const column = tablesOf(ctx.pack, ctx.state.room.settings)?.wounds?.[p.woundType];
   for (const entry of r.woundRolls) {
     const roll = logRoll(ctx, c, { kind: "wound", formula: "d10", dice: [entry], total: entry, tableRef: { table: `wounds:${p.woundType}`, entry }, visibility: "public" });
     const effects = entryAt(column, entry)?.effects ?? [];
@@ -111,7 +111,7 @@ export function runDamageIntent(ctx: CharacterCtx, name: DamageIntentName, raw: 
       const d = s.deathSaves.find((x) => x.characterId === c.id && !x.revealed);
       if (!d) throw new IntentError("NO_DEATH_SAVE");
       // With the generic pack there is no death table: the Warden sets the outcome by hand (ADJUST).
-      const effects = entryAt(ctx.pack?.tables.death, d.result)?.effects ?? [];
+      const effects = entryAt(tablesOf(ctx.pack, ctx.state.room.settings)?.death, d.result)?.effects ?? [];
       return [{ t: "deathsave:revealed", characterId: c.id }, ...raise(ctx, c, "deathSave", "revealed", { result: d.result, effects }, null)];
     }
   }

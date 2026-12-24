@@ -11,9 +11,12 @@ test.beforeEach(async ({ page, context, baseURL }) => {
 });
 
 /** A room with a seated Marine (Health 10, Wounds 0 / 3); this browser holds that seat, on the terminal. The Warden's wound prompts are listed. */
-async function aboard(page: Page, context: Parameters<typeof enterRoom>[1], baseURL: string, name: string) {
+async function aboard(page: Page, context: Parameters<typeof enterRoom>[1], baseURL: string, name: string, book = true) {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { warden, code } = await enterRoom(page, context, baseURL, name);
+  // PRD #91: these rooms play THE BOOK, so the Warden reads each entry and the terminal fills in nothing; `book`
+  // false keeps a pack's own tables (the catalog server's invented ones).
+  if (book) expect(await warden.emit("room:settings", { bookTables: true })).toEqual({ ok: true });
   const prompts: { id: string; characterId: string }[] = [];
   warden.socket.on("room:event", (e: { fact: { t: string; prompt?: { id: string; kind: string; characterId: string } } }) => {
     if (e.fact.t === "prompt:raised" && e.fact.prompt?.kind === "woundEffects") prompts.push(e.fact.prompt);
@@ -38,8 +41,8 @@ test("C-03-wound: a wound takes the hit player's screen with its d10 and the vit
   await expect(takeover.locator(".alarm-screen__kicker")).toHaveText("WOUND");
   await expect(takeover.getByRole("heading")).toBeFocused();
   await expect(takeover.locator(".alarm-screen__sub")).toHaveText("WOUNDS 1 / 3 · HEALTH 8 / 10");
-  // The generic pack has no wound table: the Warden reads it.
-  await expect(takeover.locator(".pack-slot")).toHaveText(`GUNSHOT WOUND ${d10}The Warden reads this entry from the table and applies what it does.`);
+  // THE BOOK: the phone points to the book's page for the entry.
+  await expect(takeover.locator(".pack-slot")).toHaveText(`GUNSHOT WOUND ${d10}Read entry ${d10} in the book: Player's Survival Guide v1.2, p. 29.`);
   await expect(takeover.locator(".vital--bleeding")).toHaveCount(0);
   // Not yet read: a reload brings it back.
   await page.reload();
@@ -91,7 +94,7 @@ test.describe("with a wound table", () => {
   test.use({ baseURL: process.env.E2E_CATALOG_URL });
 
   test("C-03-wound: a wound shows the pack entry's title and text", async ({ page, context, baseURL }) => {
-    const { warden, moth } = await aboard(page, context, baseURL!, "GRAZE");
+    const { warden, moth } = await aboard(page, context, baseURL!, "GRAZE", false);
     const ack = await warden.emit("damage:apply", { characterIds: [moth.characterId], amount: 1, woundType: "gunshot", mode: "wounds" });
     const d10 = warden.seen.rolls.find((r) => r.id === ack.id)!.total;
     const slot = page.getByRole("dialog", { name: `GUNSHOT · D10 · ${d10}`, exact: true }).locator(".pack-slot");

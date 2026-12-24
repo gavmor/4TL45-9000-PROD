@@ -119,7 +119,7 @@ character knows it, comms and the log. What the Warden sends takes the screen.
 
 ## State of the project
 
-Version **0.11.1** (2026-12-24): a security policy (`SECURITY.md`). Before it, **0.11.0** (2026-12-24): fixes from an external audit and a review of the code, map imports that land whole or not at all, and a faster load. Before it, **0.10.0** (2026-11-22): the testing phase's first release, everything tried at Andrés' table since **0.9.0** (2026-10-23, **v1**, Gate 5): puzzles, mail, crew sight, the skill tree on every screen, maps to share, the image as a first-class way in. Every milestone is complete.
+Version **0.12.0** (2026-12-24): the terminal's own panic, wound and death tables, PLAY THE BOOK'S TABLES for those who own the book, and a step-by-step guide to running it, in English and Spanish. Before it, **0.11.1** (2026-12-24): a security policy (`SECURITY.md`); and **0.11.0** (2026-12-24): fixes from an external audit and a review of the code, map imports that land whole or not at all, and a faster load. Before it, **0.10.0** (2026-11-22): the testing phase's first release, everything tried at Andrés' table since **0.9.0** (2026-10-23, **v1**, Gate 5): puzzles, mail, crew sight, the skill tree on every screen, maps to share, the image as a first-class way in. Every milestone is complete.
 
 **v1 complete** (2026-10-23): every milestone of the PRD's plan (§12.1) is done and its gate approved. How it was weighted:
 
@@ -140,25 +140,100 @@ A map of the web as built (site map, request flows, API and data), kept true to 
 
 ## Run it
 
-Needs Node 24 and pnpm (the version is pinned in `package.json`; `corepack enable` provides it).
+You need **one computer** for the Warden (Windows, macOS or Linux). The players need nothing but their phones' web
+browser, on the **same Wi-Fi** as that computer: no app to install, no account. Two ways to run it; pick the first if
+you're not sure.
+
+**En español:** la misma guía, paso a paso, en [`docs/GUIA-RAPIDA.md`](docs/GUIA-RAPIDA.md).
+
+### Option 1: with Docker (the easiest)
+
+Docker runs the terminal as a ready-made package: nothing to build, and updating is one command.
+
+1. **Install Docker.** On Windows or macOS, install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+   and open it; wait until it says *Engine running*. (On Windows it may ask to install WSL 2 and restart: say yes.)
+   On Linux, install [Docker Engine](https://docs.docker.com/engine/install/) with its Compose plugin.
+2. **Make a folder** for the terminal, for example `4tl45` in your Documents, and save these files into it. Use your
+   browser's *Save link as…* and keep each name exactly as it is (watch for a `.txt` added at the end):
+   - [`docker-compose.release.yml`](https://raw.githubusercontent.com/Gixar/4TL45-9000-PROD/main/docker-compose.release.yml), the recipe;
+   - [`up.ps1`](https://raw.githubusercontent.com/Gixar/4TL45-9000-PROD/main/scripts/up.ps1) on Windows, or
+     [`up.sh`](https://raw.githubusercontent.com/Gixar/4TL45-9000-PROD/main/scripts/up.sh) on macOS or Linux: a
+     starter that puts your computer's network address in the invite's QR code, so phones can scan it.
+3. **Open a terminal in that folder.** On Windows, open the folder in File Explorer, click the address bar, type
+   `powershell` and press Enter. On macOS, right-click the folder in Finder and choose *New Terminal at Folder* (or
+   open Terminal and type `cd ` followed by the folder dragged onto the window).
+4. **Start it.** The first time it downloads the terminal, which takes a minute or two:
+   ```bash
+   powershell -ExecutionPolicy Bypass -File up.ps1 -f docker-compose.release.yml     # Windows
+   sh up.sh -f docker-compose.release.yml                                            # macOS, Linux
+   ```
+   It answers *Phones join at http://192.168.1.20:8080* (your own address). It keeps running after you close the
+   terminal, and comes back by itself when Docker Desktop starts; if your computer's address has changed since (a new
+   Wi-Fi, a restart of the router), run this step again. On Linux, if Docker refuses for lack of permission, put
+   `sudo` before the `sh` command.
+5. **Open the console** at [http://localhost:8080](http://localhost:8080) on that computer and click **WARDEN CONSOLE**.
+   No account is needed: your rooms are kept in this browser (signing in keeps them across devices; see below).
+   Make a **NEW ROOM** and **ENTER** it.
+6. **Invite the crew.** **INVITE** (or the Q key) shows the room's QR code and its six-character code. Players scan
+   the QR, or open the address the starter printed and type the code.
+
+**If a phone can't open it:** check that it's on the same Wi-Fi (not a guest network), and let the terminal through the
+computer's firewall: when Windows asks whether *Docker Desktop Backend* may use private networks, click **Allow**.
+
+**Every day use**, from a terminal in the same folder:
+
+| To | Run |
+|---|---|
+| Stop it (your rooms stay) | `docker compose -f docker-compose.release.yml down` |
+| Start it again | step 4 again (it reads your computer's current address each time) |
+| Update to the latest version | `docker compose -f docker-compose.release.yml pull`, then step 4 |
+| See the server's messages | `docker compose -f docker-compose.release.yml logs terminal` |
+| Remove it **and every room** | `docker compose -f docker-compose.release.yml down -v` |
+
+Docker Desktop's *Containers* page has start and stop buttons for it too. Without the starter,
+`docker compose -f docker-compose.release.yml up -d` works the same, but the QR code then carries your computer's name
+instead of its address, which some phones can't open.
+
+### Option 2: without Docker (Node.js)
+
+The terminal is built from its source on your computer. A few more steps, but no Docker, and the invite's QR code
+knows your address by itself.
+
+1. **Install [Node.js](https://nodejs.org/) version 24 or newer** (the *LTS* installer). In a terminal,
+   `node --version` should print `v24` or higher.
+2. **Install pnpm**, the tool that fetches the terminal's parts: `npm install -g pnpm` (on macOS or Linux, if it
+   says *permission denied*, `sudo npm install -g pnpm`).
+3. **Get the code:** on this repository's page, click the green **Code** button → **Download ZIP**, and unzip it
+   anywhere (or `git clone` it).
+4. **Open a terminal in the unzipped folder** (the one holding `package.json`), as in Option 1's step 3.
+5. **Build it, then start it.** The first two take a few minutes, once:
+   ```bash
+   pnpm install
+   pnpm build
+   pnpm start          # http://localhost:8080
+   ```
+6. **Open the console and invite the crew** as in Option 1's steps 5 and 6. If the firewall asks about *Node.js*, allow
+   it on private networks.
+
+It runs while that terminal window stays open: **Ctrl+C** stops it, and `pnpm start` starts it again (no need to
+build again). Your rooms live in the `data` folder inside it. To update, get the new code, copy your old `data` folder
+into it, and run the three commands again.
+
+### Signing in (optional)
+
+Without an account, rooms live in one browser. To keep them across devices, sign in from the home page with your email:
+the server sends a one-time link. A terminal on your own computer has no email service, so it writes that link to its
+messages instead: Docker's `logs terminal` command above, or the window running `pnpm start`. Open the link in the same
+browser. To send real emails, and for everything else a public instance needs (HTTPS, backups, a domain), see
+[`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md).
+
+### For developers
 
 ```bash
 pnpm install
 pnpm dev            # the client on http://localhost:5173, proxying /api to the server on :8080
+docker compose up -d                       # the image built from this checkout (Litestream and restore in docker-compose.yml)
 ```
-
-Or run the built app, as it ships:
-
-```bash
-pnpm build && pnpm start                      # http://localhost:8080
-docker build -t 4tl45-9000 . && docker run -p 8080:8080 -v 4tl45-data:/data 4tl45-9000
-```
-
-Or as a self-hosted instance runs: `cp .env.example .env` (every setting is optional), then
-`docker compose up -d` (http://localhost:8080; phones use the PC's address). `docker compose logs terminal` shows the
-sign-in links; `docker compose down` stops it, and `-v` also deletes its data. [`docs/SELF-HOSTING.md`](docs/SELF-HOSTING.md) has the rest.
-
-**Signing in without an email service:** with `RESEND_API_KEY` unset, the magic link is written to the server log. Open it in the browser that asked for it.
 
 ### Configuration
 

@@ -381,6 +381,12 @@ function Settings({ state }: { state: TRoomState }) {
           <span className="toggle-row__hint">{t("room.selfDamageHint")}</span>
           <Switch on={settings.selfDamage} label={t("room.selfDamage")} onToggle={() => set({ selfDamage: !settings.selfDamage })} />
         </div>
+        {/* PRD #91, THE BOOK: the book's tables instead of the terminal's own; a roll then shows its entry and page. */}
+        <div className="toggle-row">
+          <span className="toggle-row__label"><Icon id="mod.notes" /><span>{t("room.bookTables")}</span></span>
+          <span className="toggle-row__hint">{t("room.bookTablesHint")}</span>
+          <Switch on={!!settings.bookTables} label={t("room.bookTables")} onToggle={() => set({ bookTables: !settings.bookTables })} />
+        </div>
         <div className="toggle-row">
           <span className="toggle-row__label"><Icon id="roll.open" /><span>{t("room.visibility")}</span></span>
           <span className="toggle-row__hint">{t("room.visibilityHint")}</span>

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { TCharacter, TRoomState } from "@4tl45/shared";
 import { t, useLocale } from "../i18n.js";
 import { Icon } from "../icon.js";
-import { entryAt, say, usePack } from "../console/pack.js";
+import { bookPage, entryAt, say, usePack, useTables } from "../console/pack.js";
 import { Layer } from "./layer.js";
 
 // C-03-no-signal (DMG-04; design docs/design/v2/crew/pages/C-03-no-signal.html): a dying character's terminal goes to
@@ -14,13 +14,14 @@ import { Layer } from "./layer.js";
 export function NoSignal({ c, state, safety, onLog }: { c: TCharacter; state: TRoomState; safety: ReactNode; onLog: () => void }) {
   const locale = useLocale();
   const pack = usePack();
+  const tables = useTables();
   // The title takes the focus, as on the other takeovers.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   const dead = c.status === "dead";
   // A player's state holds only a revealed save, the character's current one (visibility.ts).
   const save = dead ? undefined : state.deathSaves.find((d) => d.characterId === c.id && d.revealed);
-  const entry = save ? entryAt(pack?.tables.death, save.result) : null;
+  const entry = save ? entryAt(tables?.death, save.result) : null;
 
   return (
     <Layer labelledBy="ns-h" variant="full" role="dialog">
@@ -38,7 +39,7 @@ export function NoSignal({ c, state, safety, onLog }: { c: TCharacter; state: TR
               <span className="die">{save.result}</span>
               <div className="pack-slot">
                 <span className="pack-slot__title">{t("signal.entry", { n: save.result })}{entry && ` · ${say(entry.title, locale).toUpperCase()}`}</span>
-                <span>{entry ? say(entry.text, locale) : t("signal.noEntry")}</span>
+                <span>{entry ? say(entry.text, locale) : save && bookPage(pack, "death") ? t("book.read", { n: save.result, page: bookPage(pack, "death") ?? "" }) : t("signal.noEntry")}</span>
               </div>
             </div>
           ) : (

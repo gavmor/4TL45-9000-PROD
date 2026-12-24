@@ -9,6 +9,11 @@ import { ROOMS, square, upload } from "./deck.js";
 // code, on any transport (WebSocket and long-polling).
 
 let n = 0;
+/**
+ * The VAULT's code as a value on the wire. Standing alone: a random id ("47193d09-…") or a timestamp holding the same
+ * digits isn't a leak, and failed CI as one (2026-12-24).
+ */
+const CODE = /(^|[^0-9a-z])4719([^0-9a-z]|$)/i;
 test.beforeEach(async ({ page, context, baseURL }) => {
   await context.setExtraHTTPHeaders({ "x-forwarded-for": `10.0.59.${++n}` });
   offsiteGuard(page, baseURL!);
@@ -84,7 +89,7 @@ test("puzzles: a KEYPAD linked to a locker; ACCESS, DENY, ARM; tries, HINT, MINI
   await run.getByRole("button", { name: "HINT" }).click();
   await expect(screen.getByText("HINT · DIGIT 1 IS 4")).toBeVisible();
   // Nothing of the code on any phone yet; nothing of the run at all on a crewmate's.
-  for (const wire of [okafor.wire, vesper.wire]) expect(wire.join("\n")).not.toContain("4719");
+  for (const wire of [okafor.wire, vesper.wire]) expect(wire.join("\n")).not.toMatch(CODE);
   expect(vesper.wire.join("\n")).not.toMatch(/puzzle:|"VAULT"|"puzzleRuns":\[\{/);
   await expect(vesper.page.getByRole("dialog")).toHaveCount(0);
 
@@ -100,7 +105,7 @@ test("puzzles: a KEYPAD linked to a locker; ACCESS, DENY, ARM; tries, HINT, MINI
   await expect(run.locator(".tag")).toHaveText("SOLVED");
   await done.getByRole("button", { name: "DONE" }).click();
   await expect(done).toHaveCount(0);
-  expect(vesper.wire.join("\n")).not.toContain("4719");
+  expect(vesper.wire.join("\n")).not.toMatch(CODE);
   for (const x of [okafor, vesper]) await x.close();
   for (const x of [warden, moth, kai, vex]) x.socket.close();
 });

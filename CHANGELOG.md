@@ -5,6 +5,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-24
+
+### Added
+
+- The terminal's own tables, phase A (PRD #91): the public pack (`content-packs/generic`, now "4TL45-9000 originals") gets an original panic table (d20), five wound tables (d10 each: blunt, bleeding, gunshot, fire, gore), a death table and the four classes' trauma texts, in EN and ES: our ideas, words and effects on the 1e dice, never the book's (`pack:guard` checks them against the private pack). Written in `scripts/originals-a.mjs`. A table without the book now plays a complete game.
+- THE BOOK (PRD #91): a room setting, PLAY THE BOOK'S TABLES (`bookTables`), for a Warden who owns the book. A roll then shows its entry number and the page in the Player's Survival Guide v1.2 (the pack's new `book` pages), fills in no effects, and the Warden applies the result with ADJUST. Every table read, on the server and in the browser, goes through `tablesOf`. The Warden's prompts name the book's page in either mode.
+
+### Changed
+
+- README's *Run it* is a first-run guide for people new to this: Docker first (install Docker Desktop, save two files, one command, the console, inviting phones, every day commands, firewall), then without Docker (Node.js and pnpm from a ZIP), then signing in and a short developers' section. The same guide in Spanish: `docs/GUIA-RAPIDA.md`, with the app's Spanish labels. `docs/SELF-HOSTING.md` points to it and no longer says the image is private or published by a tag.
+- The release workflow runs CI on a version tag and publishes nothing: the image is built from the tag and pushed to GHCR by the maintainer (PRD #90), since the package refuses the public repository's workflow. Its image job had ended red on every release.
+
+### Fixed
+
+- e2e: the KEYPAD test failed CI once (PROD, 0.11.1) because a random roll id, `47193d09-…`, held the puzzle's code as a substring. It now looks for the code standing alone on the wire, which still catches a real leak.
+
 ## [0.11.1] - 2026-12-24
 
 ### Added

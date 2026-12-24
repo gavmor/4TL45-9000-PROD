@@ -1,11 +1,11 @@
 import { useState } from "react";
-import type { TAdv, TCharacter, TEffect, TPrompt, TRoomState } from "@4tl45/shared";
+import type { TAdv, TBookTable, TCharacter, TEffect, TPrompt, TRoomState } from "@4tl45/shared";
 import { t, useLocale } from "../i18n.js";
 import { Icon, type IconId } from "../icon.js";
 import { failLine, timeOf, useRoom } from "./frame.js";
 import { ChipEditor, ChipList, reminderText } from "./ops-effects.js";
 import { crewOf } from "./ops-crew.js";
-import { entryAt, say, usePack } from "./pack.js";
+import { type TableEntry, bookPage, entryAt, say, usePack, useTables } from "./pack.js";
 import { CLASS_ICON } from "./room.js";
 
 // PROMPTS (PAN-01…05, DMG-04, §5.6–5.8, §5.13): the engine proposes, the Warden decides. A prompt never times out:
@@ -54,11 +54,17 @@ const effectsOf = (p: TPrompt) => (Array.isArray(p.payload.effects) ? (p.payload
 function useReading(p: TPrompt, c: TCharacter | undefined) {
   const pack = usePack();
   const locale = useLocale();
-  const tables = pack?.tables;
+  const tables = useTables();
   const entry = (title: string | undefined, text: string | undefined) => ({
     entry: title ?? t("ops.prompt.noEntry"),
     text: text ?? t("ops.prompt.noEntryText")
   });
+  /** A table result: its entry, or, with none (THE BOOK, PRD #91), where to read it; its reference names the page. */
+  const read = (table: TBookTable, ref: string, n: number, e: TableEntry | null) => {
+    const page = bookPage(pack, table);
+    const shown = e ? entry(say(e.title, locale), say(e.text, locale)) : page ? { entry: t("ops.prompt.bookEntry"), text: t("ops.prompt.bookEntryText", { n, page }) } : entry(undefined, undefined);
+    return { ref: page ? `${ref} · ${page}` : ref, ...shown };
+  };
   const name = c?.name ?? "—";
   switch (p.kind) {
     case "panic": {
@@ -69,7 +75,7 @@ function useReading(p: TPrompt, c: TCharacter | undefined) {
       }
       const n = num(p.payload.entry);
       const e = entryAt(tables?.panic, n);
-      return { kind: t("ops.prompt.kind.panicResult"), icon: "roll.panic" as IconId, ref: t("ops.prompt.ref.panic", { n }), ...entry(e ? say(e.title, locale) : undefined, e ? say(e.text, locale) : undefined) };
+      return { kind: t("ops.prompt.kind.panicResult"), icon: "roll.panic" as IconId, ...read("panic", t("ops.prompt.ref.panic", { n }), n, e) };
     }
     case "panicRequest":
       // PAN-07: the player asked; CONFIRM rolls it as a due one, HOLD declines without a word to them.
@@ -81,12 +87,12 @@ function useReading(p: TPrompt, c: TCharacter | undefined) {
       const type = String(p.payload.woundType ?? p.reason);
       const n = num(p.payload.entry);
       const e = entryAt(tables?.wounds?.[type as "gunshot"], n);
-      return { kind: t("ops.prompt.kind.wound"), icon: "vit.wound" as IconId, ref: t("ops.prompt.ref.wound", { type: t(`ops.woundType.${type}`), n }), ...entry(e ? say(e.title, locale) : undefined, e ? say(e.text, locale) : undefined) };
+      return { kind: t("ops.prompt.kind.wound"), icon: "vit.wound" as IconId, ...read("wounds", t("ops.prompt.ref.wound", { type: t(`ops.woundType.${type}`), n }), n, e) };
     }
     case "deathSave": {
       const n = num(p.payload.result);
       const e = entryAt(tables?.death, n);
-      return { kind: t("ops.prompt.kind.deathSave"), icon: "vit.dying" as IconId, ref: t("ops.prompt.ref.deathSave", { n }), ...entry(e ? say(e.title, locale) : undefined, e ? say(e.text, locale) : undefined) };
+      return { kind: t("ops.prompt.kind.deathSave"), icon: "vit.dying" as IconId, ...read("death", t("ops.prompt.ref.deathSave", { n }), n, e) };
     }
     case "trauma": {
       const cls = String(p.payload.trauma);

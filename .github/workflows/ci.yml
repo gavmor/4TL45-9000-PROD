@@ -3,7 +3,7 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
-  # release.yml runs these same checks on the tagged commit before it publishes anything.
+  # release.yml runs these same checks on the tagged commit; the image is published only once they pass (PRD #90).
   workflow_call:
 
 # The runner image is pinned, so a new Ubuntu arrives as a change here, never by surprise.

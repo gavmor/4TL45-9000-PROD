@@ -13,9 +13,12 @@ test.beforeEach(async ({ page, context, baseURL }) => {
 type Warden = ReturnType<typeof connect>;
 
 /** A room with a seated Marine; this browser holds that seat, on the terminal. The Warden's panic prompts are listed: due, and a panic's entry. */
-async function aboard(page: Page, context: Parameters<typeof enterRoom>[1], baseURL: string, name: string) {
+async function aboard(page: Page, context: Parameters<typeof enterRoom>[1], baseURL: string, name: string, book = true) {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { warden, code } = await enterRoom(page, context, baseURL, name);
+  // PRD #91: these rooms play THE BOOK, so the Warden reads each entry and the terminal fills in nothing; `book`
+  // false keeps a pack's own tables (the catalog server's invented ones).
+  if (book) expect(await warden.emit("room:settings", { bookTables: true })).toEqual({ ok: true });
   const prompts: { id: string; characterId: string }[] = [];
   const entries: { id: string; characterId: string }[] = [];
   warden.socket.on("room:event", (e: { fact: { t: string; prompt?: { id: string; kind: string; characterId: string; payload: { stage?: string } } } }) => {
@@ -67,8 +70,8 @@ test("C-03-panic: only after CONFIRM, the d20 against Stress takes the panicking
   await expect(takeover.getByRole("heading", { name: "PANIC" })).toBeFocused();
   await expect(takeover.locator(".vs-line")).toHaveText(`${d20(roll.kept!)}D20 · HOLDS IF > STRESS 20`);
   await expect(takeover.locator(".verdict")).toHaveText(`PANIC · ENTRY ${d20(roll.kept!)}`);
-  // The generic pack has no panic table: the Warden reads it.
-  await expect(takeover.locator(".pack-slot")).toHaveText(`ENTRY ${d20(roll.kept!)}The Warden reads this entry from the table and applies what it does.`);
+  // THE BOOK: the phone points to the book's page for the entry.
+  await expect(takeover.locator(".pack-slot")).toHaveText(`ENTRY ${d20(roll.kept!)}Read entry ${d20(roll.kept!)} in the book: Player's Survival Guide v1.2, p. 21.`);
   // Not yet read: a reload brings it back.
   await page.reload();
   await expect(takeover.locator(".verdict")).toHaveText(`PANIC · ENTRY ${d20(roll.kept!)}`);
@@ -117,7 +120,7 @@ test.describe("with a panic table", () => {
   test.use({ baseURL: process.env.E2E_CATALOG_URL });
 
   test("C-03-panic: a panic shows the pack entry's title and text", async ({ page, context, baseURL }) => {
-    const { warden, moth, prompts } = await aboard(page, context, baseURL!, "HUM");
+    const { warden, moth, prompts } = await aboard(page, context, baseURL!, "HUM", false);
     expect(await stress(warden, moth.characterId, 20)).toEqual({ ok: true });
     const roll = await panicCheck(warden, prompts, moth.characterId);
     const slot = page.getByRole("dialog", { name: "PANIC", exact: true }).locator(".pack-slot");

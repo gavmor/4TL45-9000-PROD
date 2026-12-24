@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tablesOf } from "./pack.js";
 import { Character, cleanText, Id, StatKey, type TCharacter, type TRollLog, type TRoomState, type TSeat } from "./entities.js";
 import type { Fact, RoomEvent } from "./facts.js";
 import type { TContentPack } from "./pack.js";
@@ -330,7 +331,7 @@ export function runCharacterIntent(ctx: CharacterCtx, name: CharacterIntentName,
         const reroll =
           c.status === "creating" &&
           ((patch.credits !== undefined && patch.credits !== c.credits) ||
-            (["trinket", "patch"] as const).some((k) => patch[k] !== undefined && patch[k] !== c[k] && !!ctx.pack?.tables[k === "trinket" ? "trinkets" : "patches"]?.length));
+            (["trinket", "patch"] as const).some((k) => patch[k] !== undefined && patch[k] !== c[k] && !!tablesOf(ctx.pack, ctx.state.room.settings)?.[k === "trinket" ? "trinkets" : "patches"]?.length));
         if (s.room.settings.sheetLock && (rolled || reroll || (byHand && c.status !== "creating"))) throw new IntentError("LOCKED");
       }
       if (patch.classId && !ctx.pack?.classes.some((x) => x.id === patch.classId)) throw new IntentError("NO_SUCH_CLASS");

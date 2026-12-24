@@ -13,6 +13,8 @@ test.beforeEach(async ({ page, context, baseURL }) => {
 
 test("a death save in 2 rounds: on OPS's card, counted down by ADVANCE ROUND, then rolled hidden", async ({ page, context, baseURL }) => {
   const { warden, code, roomId } = await enterRoom(page, context, baseURL!, "TWO ROUNDS");
+  // PRD #91: this room plays THE BOOK, so the Warden writes each table result's effects; the terminal fills in nothing.
+  expect(await warden.emit("room:settings", { bookTables: true })).toEqual({ ok: true });
   const prompts: string[] = [];
   const saves: number[] = [];
   warden.socket.on("room:event", (e: { fact: { t: string; prompt?: { id: string; kind: string }; deathSave?: { result: number } } }) => {
@@ -26,7 +28,7 @@ test("a death save in 2 rounds: on OPS's card, counted down by ADVANCE ROUND, th
   const card = page.locator(".crew-card").filter({ hasText: "DESHAWN OKAFOR" });
   await expect(card).toBeVisible();
 
-  // A hit to a wound; the Warden confirms its effect as "death save in 2 rounds" (the generic pack has no table).
+  // A hit to a wound; the Warden confirms its effect as "death save in 2 rounds" (THE BOOK: no table of the terminal's).
   expect(await warden.emit("damage:apply", { characterIds: [moth.characterId], amount: 5, woundType: "gunshot" })).toMatchObject({ ok: true });
   await expect.poll(() => prompts.length).toBe(1);
   expect(await warden.emit("prompt:resolve", { promptId: prompts[0]!, action: "confirm", effects: [{ type: "deathSave", in: "2 rounds" }] })).toMatchObject({ ok: true });
