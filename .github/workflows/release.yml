@@ -40,7 +40,7 @@ jobs:
           ./target/atlas-cli.com validate | tee /tmp/v.out
           grep -q "valid pack:" /tmp/v.out
           ./target/atlas-cli.com scenarios | tee /tmp/s.out
-          grep -q "18/18 passed" /tmp/s.out
+          grep -q "58/58 passed" /tmp/s.out
           ./target/atlas-cli.com check 45 --seed 42 | grep -q "CHECK"
           ./target/atlas-cli.com create marine "Sgt. Hale" --seed 42 | grep -q "CREATED"
           ATLAS_DEBUG=1 KIT_SMOKE_COMBO=1 JANK_GUI_FRAMES=60 timeout 120 xvfb-run -a \
@@ -67,7 +67,7 @@ jobs:
         run: |
           chmod +x target/atlas-cli.com target/atlas-studio.com
           sh -c './target/atlas-cli.com validate' | grep -q "valid pack:"
-          sh -c './target/atlas-cli.com scenarios' | grep -q "18/18 passed"
+          sh -c './target/atlas-cli.com scenarios' | grep -q "58/58 passed"
           KIT_SMOKE_COMBO=1 JANK_GUI_FRAMES=60 perl -e 'alarm 120; exec @ARGV' sh -c ./target/atlas-studio.com | tee /tmp/gui.out
           grep -qE "gui: [0-9]+ frames" /tmp/gui.out
 
@@ -90,7 +90,7 @@ jobs:
           $v = & .\target\atlas-cli.com validate
           if (($v -join "`n") -notmatch "valid pack:") { throw "validate failed" }
           $s = & .\target\atlas-cli.com scenarios
-          if (($s -join "`n") -notmatch "18/18 passed") { throw "scenarios failed" }
+          if (($s -join "`n") -notmatch "58/58 passed") { throw "scenarios failed" }
           $env:JANK_GUI_FRAMES = "60"
           $env:KIT_SMOKE_COMBO = "1"
           $env:GALLIUM_DRIVER = "llvmpipe"

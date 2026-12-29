@@ -280,7 +280,684 @@
            {:type :save/restore :save-id "save-41"}]
     :expect (fn [s]
               (and (= 2 (get-in (first (:characters s)) [:stress :current]))
-                   (pos? (count (:history s)))))}])
+                   (pos? (count (:history s)))))}
+
+   ;; ============================================================================
+   ;; Actual-Play Acceptance Suites (40 ap/* scenarios — 8 episodes, 3 series)
+   ;; See docs/actual-play-acceptance.md and docs/actual-play-gaps.md.
+   ;; Character ratings are plausible fixtures; reconstructed dice are labelled.
+   ;; ============================================================================
+
+   ;; --- Series 1: Retro Role Cast — Mothership!!! Bug Hunting with RRC (Another Bug Hunt) ---
+
+   ;; 19. RRC Ep 2 (25:06–26:46): GM grants [+] on base Combat instead of Military Training +10
+   {:name "ap/rrc-ep2-combat-advantage-vs-skill"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4 8  2 1]) ;; reconstructed dice [48, 21]
+                       (assoc-in [:characters 0 :stats :combat] 40)))
+    :cmds [{:type :roll/check :character-id "ch-1" :kind :stat :key :combat :advantage :adv}]
+    :expect (fn [s]
+              (let [r (first (:rolls s))]
+                (and (= [48 21] (:dice r))
+                     (= 21 (:kept r))
+                     (= 40 (:target r))
+                     (nil? (:skill r))
+                     (= :success (:outcome r)))))}
+
+   ;; 20. RRC Ep 2 (31:02–31:54): Surprise Fear Saves — Android Frank 17/80 passes, McDuff 82/30 fails (+1 Stress)
+   {:name "ap/rrc-ep2-surprise-fear-saves-and-android-resistance"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [1 7  8 2]) ;; literal dice 17 and 82
+                       (assoc-in [:characters 1 :saves :fear] 80)
+                       (assoc-in [:characters 3 :saves :fear] 30)
+                       (assoc-in [:characters 3 :stress] {:current 2 :min 2})))
+    :cmds [{:type :roll/check :character-id "ch-2" :kind :save :key :fear}
+           {:type :roll/check :character-id "ch-4" :kind :save :key :fear}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)
+                    frank   (nth (:characters s) 1)
+                    mcduff  (nth (:characters s) 3)]
+                (and (= :success (:outcome r1))
+                     (= 2 (get-in frank [:stress :current]))
+                     (= :failure (:outcome r2))
+                     (= 3 (get-in mcduff [:stress :current])))))}
+
+   ;; 21. RRC Ep 2 (33:00–33:45): Hazard Suit AP 5 hit for 9 dmg -> suit destroyed, 4 HP passes through
+   {:name "ap/rrc-ep2-hazard-suit-ap5-shredded-takes-4"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk nil)
+                       (assoc-in [:characters 0 :armor] {:name "Hazard Suit" :ap 5 :dr 0 :destroyed? false})
+                       (assoc-in [:characters 0 :health] {:current 15 :max 15})
+                       (assoc-in [:characters 0 :wounds] {:current 0 :max 3})))
+    :cmds [{:type :damage/apply :character-id "ch-1" :amount 9 :wound-type :bleeding}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                (and (true? (get-in ch [:armor :destroyed?]))
+                     (= 11 (get-in ch [:health :current])) ;; 15 - (9 - 5) = 11
+                     (= 0 (get-in ch [:wounds :current])))))}
+
+   ;; 22. RRC Ep 2 (49:08–50:18, 01:15:35): Humphrey 7/15 HP takes 19 dmg -> 1 Wound (Bleeding #2), refills 15 - 12 = 3/15 HP
+   {:name "ap/rrc-ep2-wound-carryover-19dmg-on-7-of-15-hp"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [2]) ;; literal d10 wound table roll = 2 (blood in eyes)
+                       (assoc-in [:characters 0 :armor] {:name "Hazard Suit" :ap 5 :dr 0 :destroyed? true})
+                       (assoc-in [:characters 0 :health] {:current 7 :max 15})
+                       (assoc-in [:characters 0 :wounds] {:current 0 :max 3})))
+    :cmds [{:type :damage/apply :character-id "ch-1" :amount 19 :wound-type :bleeding}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))
+                    pr (first (filter #(= :wound-effects (:kind %)) (:prompts s)))]
+                (and (= 1 (get-in ch [:wounds :current]))
+                     (= 3 (get-in ch [:health :current]))
+                     (= 2 (get-in pr [:payload :entry])))))}
+
+   ;; 23. RRC Ep 2 (51:35–52:49): Stillwater rolls 00 -> :crit-success; GM rules ignore armor & denies Stress relief
+   {:name "ap/rrc-ep2-double-zero-crit-ignores-armor-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [0 0]) ;; literal 00
+                       (assoc-in [:characters 0 :stats :combat] 35)
+                       (assoc-in [:characters 0 :stress] {:current 5 :min 2})))
+    :cmds [{:type :roll/check :character-id "ch-1" :kind :stat :key :combat}]
+    :expect (fn [s]
+              (let [r  (first (:rolls s))
+                    ch (first (:characters s))]
+                ;; GAP #10: 00 judged :crit-success and Stress unchanged, but no crit-effect prompt exists
+                (and (= :crit-success (:outcome r))
+                     (= 0 (:kept r))
+                     (= 5 (get-in ch [:stress :current]))
+                     (empty? (:prompts s)))))}
+
+   ;; 24. RRC Ep 2 (23:19–24:26, 01:00:16–01:03:26): Stimpack (-1 Stress, [+] 1d10 rds, 1d5 HP, overdose check 5)
+   {:name "ap/rrc-ep2-stimpack-overdose-and-adv-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4]) ;; literal overdose d10 = 5 (die pops 4 -> 5)
+                       (assoc-in [:characters 0 :health] {:current 3 :max 15})
+                       (assoc-in [:characters 0 :stress] {:current 5 :min 2})))
+    :cmds [{:cmd {:type :item/use :character-id "ch-1" :item "stimpack"}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}
+           ;; Manual fallback until GAP #4 is closed
+           {:type :crew/recover :character-id "ch-1" :kind :health :amount 4}
+           {:type :crew/adjust-stress :character-id "ch-1" :amount -1}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                ;; GAP #4: no :item/use, no :stimpacks-24h overdose tracker or timed [+] buff
+                (and (= 7 (get-in ch [:health :current]))
+                     (= 4 (get-in ch [:stress :current]))
+                     (nil? (:stimpacks-24h ch)))))}
+
+   ;; 25. RRC Ep 2 (01:20:49–01:23:14): APC Strength 35 at [-] crit fails -> driver Stress 3 Panic d20=15 holds
+   {:name "ap/rrc-ep2-apc-strength-crit-fail-panic-hold"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [2 4  7 7  14]) ;; reconstructed [24, 77] + literal Panic d20=15 (14+1)
+                       (assoc-in [:characters 2 :stats :strength] 35)
+                       (assoc-in [:characters 2 :stress] {:current 3 :min 2})))
+    :cmds [{:type :roll/check :character-id "ch-3" :kind :stat :key :strength :advantage :dis}
+           {:type :roll/panic :character-id "ch-3"}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)]
+                ;; GAP #16: vehicle stat check proxied on driver sheet; no vehicle actor in RoomState
+                (and (= :crit-failure (:outcome r1))
+                     (= 77 (:kept r1))
+                     (= 15 (:kept r2))
+                     (= :success (:outcome r2))
+                     (nil? (:vehicles s)))))}
+
+   ;; 26. RRC Ep 3 (02:09–02:55, 03:56–04:18): Retroactive Stress audit (3->4) & voluntary self-imposed Stress
+   {:name "ap/rrc-ep3-retroactive-stress-audit-and-voluntary"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk nil)
+                       (assoc-in [:characters 2 :stress] {:current 3 :min 2})))
+    :cmds [{:type :command/exec :line "/stress solis +1"}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 2)]
+                ;; GAP #15: /stress adjusts cleanly, but no :reason provenance or player-voluntary stress cmd
+                (and (= 4 (get-in ch [:stress :current]))
+                     (nil? (:stress-ledger ch)))))}
+
+   ;; 27. RRC Ep 3 (08:50–09:43): GM corrects First Aid Kit to stop Bleeding only (not heal HP)
+   {:name "ap/rrc-ep3-first-aid-stops-bleeding-only"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk nil)
+                       (assoc-in [:characters 0 :health] {:current 6 :max 15})
+                       (assoc-in [:characters 0 :bleeding] 2)))
+    :cmds [{:type :crew/recover :character-id "ch-1" :kind :bleeding}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                (and (= 0 (:bleeding ch))
+                     (= 6 (get-in ch [:health :current])))))}
+
+   ;; 28. RRC Ep 3 (19:17–20:17): McDuff Intellect + Industrial Equipment (49) [+], literal [17, 98] -> keeps 17; 98 is not crit fail
+   {:name "ap/rrc-ep3-generator-intellect-skill-adv-98-not-crit"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [1 7  9 8]) ;; literal 17 and 98
+                       (assoc-in [:characters 3 :stats :intellect] 39))) ;; +10 trained Industrial Equipment = 49
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :stat :key :intellect
+            :skill-id "industrial-equipment" :advantage :adv}]
+    :expect (fn [s]
+              (let [r (first (:rolls s))]
+                (and (= 49 (:target r))
+                     (= [17 98] (:dice r))
+                     (= 17 (:kept r))
+                     (= :success (:outcome r))
+                     (= :failure (rules/judge 98 49)))))}
+
+   ;; 29. RRC Ep 3 (24:18–24:54): McTavish fails Body Save (reconstructed 61/30) -> +1 Stress + 3 HP laceration
+   {:name "ap/rrc-ep3-body-save-fail-laceration-and-stress"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [6 1]) ;; reconstructed 61 (regular failure)
+                       (assoc-in [:characters 2 :saves :body] 30)
+                       (assoc-in [:characters 2 :stress] {:current 4 :min 2})
+                       (assoc-in [:characters 2 :armor] nil)
+                       (assoc-in [:characters 2 :health] {:current 14 :max 14})))
+    :cmds [{:type :roll/check :character-id "ch-3" :kind :save :key :body}
+           {:type :damage/apply :character-id "ch-3" :amount 3 :wound-type :bleeding}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 2)]
+                (and (= 5 (get-in ch [:stress :current]))
+                     (= 11 (get-in ch [:health :current]))
+                     (= 0 (get-in ch [:wounds :current])))))}
+
+   ;; 30. RRC Ep 3 (30:47–31:55, 33:58–34:06): Android Fear Save 99 = crit fail + Panic prompt; Demand lacks Android proximity dis-seat-ids
+   {:name "ap/rrc-ep3-android-trauma-response-and-99-crit-fail-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [9 9]) ;; literal 99 on Android Fear Save vs 85
+                       (assoc-in [:characters 1 :saves :fear] 85)))
+    :cmds [{:type :demand/issue :seat-ids ["seat-1" "seat-3"] :kind :save :key :fear}
+           {:type :roll/check :character-id "ch-2" :kind :save :key :fear}]
+    :expect (fn [s]
+              (let [dem (first (:demands s))
+                    r   (first (:rolls s))]
+                ;; Engine catches 99 crit-failure even on Android Fear 85;
+                ;; GAP #1: Demand carries no :dis-seat-ids for close Android trauma aura
+                (and (= :crit-failure (:outcome r))
+                     (some #(= :panic (:kind %)) (:prompts s))
+                     (nil? (:dis-seat-ids dem)))))}
+
+   ;; 31. RRC Ep 3 (43:20–44:11): Retro-rolling missing Patch 55 mid-session
+   {:name "ap/rrc-ep3-retroactive-patch-55-gap"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:cmd {:type :crew/set-patch :character-id "ch-2" :patch "Keep Well Lubricated"}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}]
+    :expect (fn [s]
+              ;; GAP #12: no post-creation patch/trinket setter or retro-roll command
+              (string? (:patch (nth (:characters s) 1))))}
+
+   ;; 32. RRC Ep 7 (11:33, 19:52–21:33): 5-burst MG ammo tracking & literal 11 crit success vs Combat 46
+   {:name "ap/rrc-ep7-machine-gun-crit-11-and-burst-ammo"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [1 1]) ;; literal 11 crit success
+                       (assoc-in [:characters 0 :stats :combat] 46)
+                       (assoc-in [:characters 0 :weapons]
+                                 [{:id "w-mg" :name "APC Machine Gun" :shots 5 :capacity 5 :spare-mags 2}])))
+    :cmds [{:type :crew/fire-weapon :character-id "ch-1" :weapon-id "w-mg"}
+           {:type :roll/check :character-id "ch-1" :kind :stat :key :combat}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))
+                    r  (first (:rolls s))]
+                ;; GAP #9/#10: burst ammo & 11 crit tracked; no hostile NPC wound sheet
+                (and (= 4 (:shots (first (:weapons ch))))
+                     (= :crit-success (:outcome r))
+                     (nil? (:hostiles s)))))}
+
+   ;; 33. RRC Ep 7 (26:33–29:25): Shorted Hazard Suit (AP 5 vs 7 dmg -> 2 HP) + Body Save 44 crit fail -> Panic 5 Cowardice
+   {:name "ap/rrc-ep7-shorted-suit-body-44-crit-fail-panic-coward"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4 4  4]) ;; literal Body Save 44 + Panic d20=5 (4+1)
+                       (assoc-in [:characters 3 :saves :body] 40)
+                       (assoc-in [:characters 3 :stress] {:current 10 :min 2})
+                       (assoc-in [:characters 3 :armor] {:name "Hazard Suit" :ap 5 :dr 0 :destroyed? false})
+                       (assoc-in [:characters 3 :health] {:current 12 :max 12})))
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :save :key :body}
+           {:type :damage/apply :character-id "ch-4" :amount 7 :wound-type :fire}
+           {:type :roll/panic :character-id "ch-4"}]
+    :expect (fn [s]
+              (let [ch       (nth (:characters s) 3)
+                    [r1 _ r3] (:rolls s)]
+                ;; GAP #11: armor destroyed (2 HP taken), 44 crit fail, Panic 5 triggered; no Cowardice duration/gate
+                (and (= :crit-failure (:outcome r1))
+                     (true? (get-in ch [:armor :destroyed?]))
+                     (= 10 (get-in ch [:health :current]))
+                     (= :failure (:outcome r3))
+                     (= 5 (get-in r3 [:table-ref :entry]))
+                     (nil? (:combat-fear-gate ch)))))}
+
+   ;; 34. RRC Ep 7 (30:03–30:56): Teamster once-per-session Panic [+] trauma response
+   {:name "ap/rrc-ep7-teamster-once-per-session-panic-adv-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4 15  10 17]) ;; reconstructed [5, 16] then second [11, 18]
+                       (assoc-in [:characters 3 :stress] {:current 10 :min 2})))
+    :cmds [{:type :roll/panic :character-id "ch-4" :advantage :adv}
+           {:type :roll/panic :character-id "ch-4" :advantage :adv}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)
+                    ch      (nth (:characters s) 3)]
+                ;; GAP #1: [+] Panic works, but no :trauma-used? per-session guard blocks reuse
+                (and (= 16 (:kept r1))
+                     (= :success (:outcome r1))
+                     (= 18 (:kept r2))
+                     (nil? (:trauma-used? ch)))))}
+
+   ;; 35. RRC Ep 7 (53:44–54:50): Fear Save [-] rolls literal [55, 43] vs 35 -> keeps 55 crit fail, Panic 8 <= 13 panics
+   {:name "ap/rrc-ep7-stacked-fear-dis-55-43-and-panic-8"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [5 5  4 3  7]) ;; literal [55, 43] + Panic d20=8 (7+1)
+                       (assoc-in [:characters 3 :saves :fear] 35)
+                       (assoc-in [:characters 3 :stress] {:current 12 :min 2})))
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :save :key :fear :advantage :dis}
+           {:type :roll/panic :character-id "ch-4"}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)
+                    ch      (nth (:characters s) 3)]
+                (and (= [55 43] (:dice r1))
+                     (= 55 (:kept r1)) ;; crit-failure outranks regular failure 43 under [-]
+                     (= :crit-failure (:outcome r1))
+                     (= 13 (get-in ch [:stress :current]))
+                     (= 8 (:kept r2))
+                     (= :failure (:outcome r2)))))}
+
+   ;; 36. RRC Ep 7 (01:09:31–01:12:24): PvP Vibechete (23/40, 17 dmg AA) rolls BOTH Bleeding 7 and Gore 5
+   {:name "ap/rrc-ep7-vibechete-dual-column-wound-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [2 3  7]) ;; literal Combat 23 + Bleeding wound #7
+                       (assoc-in [:characters 3 :stats :combat] 40)
+                       (assoc-in [:characters 0 :armor] {:name "Hazard Suit" :ap 5 :dr 0 :destroyed? false})
+                       (assoc-in [:characters 0 :health] {:current 12 :max 12})
+                       (assoc-in [:characters 0 :wounds] {:current 1 :max 3})))
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :stat :key :combat}
+           {:type :damage/apply :character-id "ch-1" :amount 17 :anti-armor? true :wound-type :bleeding}]
+    :expect (fn [s]
+              (let [ch     (first (:characters s))
+                    wprmts (filter #(= :wound-effects (:kind %)) (:prompts s))]
+                ;; GAP #5: AA shreds 5 AP suit & deals full 17 -> 1 Wound + 7/12 HP,
+                ;; but only 1 wound column prompt is queued (cannot specify [:bleeding :gore])
+                (and (true? (get-in ch [:armor :destroyed?]))
+                     (= 2 (get-in ch [:wounds :current]))
+                     (= 7 (get-in ch [:health :current]))
+                     (= 1 (count wprmts)))))}
+
+   ;; --- Series 2: 3d6 Down The Line — Mothership: Gradient Descent ---
+
+   ;; 37. 3d6DTL Ep 00 (09:13–34:26): Session Zero 4-class creation (Android -10 Combat, Scientist +5 Speed, 3/3/2/2 Max Wounds)
+   {:name "ap/dtl-ep00-session-zero-four-class-wizard"
+    :context :room
+    :init (fn [pk] (engine/initial-room pk {:name "THE DASHWOOD" :code "DTL00" :mode :campaign :seed 101}))
+    :cmds [{:type :wizard/start :name "Sharp" :callsign "SHARP" :class-id "marine"}
+           {:type :wizard/commit}
+           {:type :wizard/start :name "David" :callsign "DAVID" :class-id "android"}
+           {:type :wizard/update :picks [:combat]}
+           {:type :wizard/commit}
+           {:type :wizard/start :name "Thulsa" :callsign "THULSA" :class-id "scientist"}
+           {:type :wizard/update :picks [:speed]}
+           {:type :wizard/commit}
+           {:type :wizard/start :name "Hubble" :callsign "HUBBLE" :class-id "teamster"}
+           {:type :wizard/commit}]
+    :expect (fn [s]
+              (let [[m a sc t] (:characters s)]
+                (and (= 4 (count (:characters s)))
+                     (= [3 3 2 2] (mapv #(get-in % [:wounds :max]) [m a sc t]))
+                     (every? #(= {:current 2 :min 2} (:stress %)) [m a sc t]))))}
+
+   ;; 38. 3d6DTL Ep 00 (41:13–42:48): Scientist backwards skill tree (Robotics <- Mechanical Repair <- Jury-Rigging)
+   {:name "ap/dtl-ep00-scientist-master-skill-prereq-chain"
+    :context :room
+    :init (fn [pk] (assoc-in (seeded-demo pk nil) [:characters 2 :skills] []))
+    :cmds [{:cmd {:type :crew/toggle-skill :character-id "ch-3" :skill-id "robotics" :warden? false}
+            :expect-invalid? true
+            :expect-code :skill/prereq}
+           {:cmd {:type :crew/toggle-skill :character-id "ch-3" :skill-id "mechanical-repair" :warden? false}
+            :expect-invalid? true
+            :expect-code :skill/prereq}
+           {:type :crew/toggle-skill :character-id "ch-3" :skill-id "jury-rigging" :warden? false}
+           {:type :crew/toggle-skill :character-id "ch-3" :skill-id "mechanical-repair" :warden? false}
+           {:type :crew/toggle-skill :character-id "ch-3" :skill-id "robotics" :warden? false}]
+    :expect (fn [s]
+              (let [sks (set (keep :pack-ref (:skills (nth (:characters s) 2))))]
+                (and (contains? sks "jury-rigging")
+                     (contains? sks "mechanical-repair")
+                     (contains? sks "robotics"))))}
+
+   ;; 39. 3d6DTL Ep 00 (56:08–57:09): Custom "Third Man Records" patch & two-patch allowance
+   {:name "ap/dtl-ep00-custom-patch-and-double-patch-gap"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:cmd {:type :crew/set-patch :character-id "ch-4" :patches ["Third Man Records" "Help Wanted"]}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}]
+    :expect (fn [s]
+              ;; GAP #12: single string :patch only; no custom multi-patch setter
+              (and (string? (:patch (nth (:characters s) 3)))
+                   (nil? (:patches (nth (:characters s) 3)))))}
+
+   ;; 40. 3d6DTL Ep 00 (57:14–58:03): Starting credits 2d10x10 with double-zeros (10+10 = 20 -> 200 cr)
+   {:name "ap/dtl-ep00-starting-credits-double-zero-200"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds []
+    :expect (fn [_s]
+              ;; dice/die pops 0..9 and returns inc -> [9 9] rolls 10 + 10 = 20 -> 200 cr
+              (let [[cr _] (rules/roll-credits (dice/make-rng 1 [9 9]) false)]
+                (and (= [10 10] (:dice cr))
+                     (= 200 (:total cr)))))}
+
+   ;; 41. 3d6DTL Ep 12 (04:55–05:45, 15:13–15:52): Thulsa at 19/20 Stress rolls Intellect 37 + Master Robotics (+20 = 57), literal 52 passes
+   {:name "ap/dtl-ep12-high-stress-19-red-zone-robotics-52"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [5 2]) ;; literal 52
+                       (assoc-in [:characters 2 :stats :intellect] 37)
+                       (assoc-in [:characters 2 :stress] {:current 19 :min 3})
+                       (assoc-in [:characters 2 :skills]
+                                 [{:id "sk-rob" :name "Robotics" :tier :master :pack-ref "robotics" :override? false}])))
+    :cmds [{:type :roll/check :character-id "ch-3" :kind :stat :key :intellect :skill-id "robotics"}]
+    :expect (fn [s]
+              (let [r  (first (:rolls s))
+                    ch (nth (:characters s) 2)]
+                (and (= 57 (:target r))
+                     (= 52 (:kept r))
+                     (= :success (:outcome r))
+                     (= 19 (get-in ch [:stress :current]))
+                     (empty? (:prompts s)))))}
+
+   ;; 42. 3d6DTL Ep 12 (49:28–50:38): Class C Shore Leave pass (Sanity 24, roll 14 -> convert 3 Stress to Sanity, reset to minStress 3)
+   {:name "ap/dtl-ep12-shore-leave-sanity-pass-convert-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [1 4]) ;; literal Sanity Save 14
+                       (assoc-in [:characters 3 :saves :sanity] 24)
+                       (assoc-in [:characters 3 :stress] {:current 6 :min 3})))
+    :cmds [{:cmd {:type :crew/shore-leave :character-id "ch-4" :port-class :c :target-save :sanity}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}
+           {:type :roll/check :character-id "ch-4" :kind :save :key :sanity}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 3)
+                    r  (first (:rolls s))]
+                ;; GAP #2: Sanity Save 14/24 passes, but no Shore Leave Stress->Save conversion exists
+                (and (= :success (:outcome r))
+                     (= 24 (get-in ch [:saves :sanity]))
+                     (= 6 (get-in ch [:stress :current])))))}
+
+   ;; 43. 3d6DTL Ep 12 (51:37–52:05): Class C Shore Leave fail (Sanity 45, Stress 19, min 3, roll 57 -> reset to minStress+1 = 4)
+   {:name "ap/dtl-ep12-shore-leave-sanity-fail-reset-plus-one-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [5 7]) ;; literal Sanity Save 57
+                       (assoc-in [:characters 2 :saves :sanity] 45)
+                       (assoc-in [:characters 2 :stress] {:current 19 :min 3})))
+    :cmds [{:cmd {:type :crew/shore-leave :character-id "ch-3" :port-class :c}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}
+           {:type :roll/check :character-id "ch-3" :kind :save :key :sanity}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 2)]
+                ;; GAP #2: plain Sanity Save fail pushes 19 -> 20 instead of Shore Leave reset to min+1 (4)
+                (= 20 (get-in ch [:stress :current]))))}
+
+   ;; 44. 3d6DTL Ep 12 (27:26–28:14, 01:13:02–01:26:09): 10x Class C port pricing & shared crew pool split
+   {:name "ap/dtl-ep12-port-markup-and-shared-pool-gap"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:cmd {:type :crew/adjust-credits :character-id "ch-4" :amount 550}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}]
+    :expect (fn [s]
+              ;; GAP #13: no :crew/adjust-credits, no shared :crew-credits pool, no port multiplier
+              (and (nil? (:crew-credits s))
+                   (nil? (get-in s [:room :settings :price-multiplier]))))}
+
+   ;; 45. 3d6DTL Ep 12 (02:09:04–02:11:05): Android proximity Fear Save 44 at [-], literal [44, 53] -> 44 crit fail; Panic 20 holds
+   {:name "ap/dtl-ep12-android-dis-equal-target-44-crit-fail"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4 4  5 3  19]) ;; literal [44, 53] + Panic d20=20 (19+1)
+                       (assoc-in [:characters 3 :saves :fear] 44)
+                       (assoc-in [:characters 3 :stress] {:current 3 :min 3})))
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :save :key :fear :advantage :dis}
+           {:type :roll/panic :character-id "ch-4"}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)
+                    ch      (nth (:characters s) 3)]
+                ;; Strict '< target' makes 44 vs 44 a failure AND doubles -> :crit-failure beats 53!
+                (and (= [44 53] (:dice r1))
+                     (= 44 (:kept r1))
+                     (= :crit-failure (:outcome r1))
+                     (= 4 (get-in ch [:stress :current]))
+                     (= 20 (:kept r2))
+                     (= :success (:outcome r2)))))}
+
+   ;; 46. 3d6DTL Ep 18 (06:33–08:08, 39:13–40:34, 47:49–47:54): Bleeding 1 bypasses armor per round; no vaccsuit decompression countdown
+   {:name "ap/dtl-ep18-bleeding-1-and-decompress-countdown-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk nil)
+                       (assoc-in [:env :atmosphere] :vacuum)
+                       (assoc-in [:characters 3 :health] {:current 12 :max 16})
+                       (assoc-in [:characters 3 :bleeding] 1)
+                       (assoc-in [:characters 3 :armor] {:name "Vaccsuit" :ap 3 :dr 0 :destroyed? true})))
+    :cmds [{:type :encounter/start}
+           {:type :encounter/next-round}
+           {:type :encounter/next-round}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 3)]
+                ;; Bleeding 1 ticks cleanly per round (12 -> 10);
+                ;; GAP #7: no :decompress-in round countdown on punctured vaccsuit
+                (and (= 10 (get-in ch [:health :current]))
+                     (nil? (:decompress-in ch)))))}
+
+   ;; 47. 3d6DTL Ep 18 (23:35–25:32, 36:51–37:20): Sharp Combat 51 + Military Training (+10=61) [+] literal [33, 45] -> keeps 33 crit; AA bypasses light cover
+   {:name "ap/dtl-ep18-smart-rifle-crit-33-vs-45-and-aa-light-cover"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [3 3  4 5  4]) ;; literal [33, 45] + wound roll 4
+                       (assoc-in [:characters 0 :stats :combat] 51)
+                       (assoc-in [:characters 1 :armor] nil)
+                       (assoc-in [:characters 1 :health] {:current 20 :max 20})))
+    :cmds [{:type :roll/check :character-id "ch-1" :kind :stat :key :combat
+            :skill-id "military-training" :advantage :adv}
+           {:type :damage/apply :character-id "ch-2" :amount 23 :wound-type :gunshot
+            :cover-id "light" :anti-armor? true}]
+    :expect (fn [s]
+              (let [r1  (first (:rolls s))
+                    tgt (nth (:characters s) 1)]
+                (and (= 61 (:target r1))
+                     (= [33 45] (:dice r1))
+                     (= 33 (:kept r1))
+                     (= :crit-success (:outcome r1))
+                     ;; AA Smart Rifle ignores Light Cover (AP 10): full 23 dmg -> 1 Wound + 17/20 HP
+                     (= 1 (get-in tgt [:wounds :current]))
+                     (= 17 (get-in tgt [:health :current])))))}
+
+   ;; 48. 3d6DTL Ep 18 (38:24–39:38): Sharp behind Insignificant Cover (AP 5) + Vaccsuit (AP 3) takes 11 dmg -> 3 HP, 0 wounds, suit destroyed
+   {:name "ap/dtl-ep18-insignificant-cover-5-plus-vaccsuit-3-vs-11"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk nil)
+                       (assoc-in [:characters 0 :armor] {:name "Vaccsuit" :ap 3 :dr 0 :destroyed? false})
+                       (assoc-in [:characters 0 :health] {:current 5 :max 17})
+                       (assoc-in [:characters 0 :wounds] {:current 0 :max 3})))
+    :cmds [{:type :damage/apply :character-id "ch-1" :amount 11 :wound-type :gunshot :cover-id "insignificant"}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                (and (true? (get-in ch [:armor :destroyed?]))
+                     (= 2 (get-in ch [:health :current])) ;; 5 - (11 - 5 cover - 3 suit) = 2 HP
+                     (= 0 (get-in ch [:wounds :current])))))}
+
+   ;; 49. 3d6DTL Ep 18 (01:02:04–01:02:46, 01:06:09): First Aid stops bleeding (no roll); Patch Kit repairs Vaccsuit AP 3 -> AP 1
+   {:name "ap/dtl-ep18-first-aid-clears-bleeding-patch-kit-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk nil)
+                       (assoc-in [:characters 3 :bleeding] 1)
+                       (assoc-in [:characters 3 :armor] {:name "Vaccsuit" :ap 3 :dr 0 :destroyed? true})))
+    :cmds [{:type :crew/recover :character-id "ch-4" :kind :bleeding}
+           {:cmd {:type :armor/patch :character-id "ch-4" :ap 1}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 3)]
+                ;; First Aid clears bleeding; GAP #4: no :armor/patch to restore destroyed Vaccsuit to AP 1
+                (and (= 0 (:bleeding ch))
+                     (true? (get-in ch [:armor :destroyed?])))))}
+
+   ;; 50. 3d6DTL Ep 18 (02:01:39–02:04:26): Short-Term Recovery — David (Body 21) fails 63/33/87 (+3 Stress), then rolls 00 to reset HP
+   {:name "ap/dtl-ep18-short-term-recovery-body-saves-and-00-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [6 3  3 3  8 7  0 0]) ;; literal 63, 33, 87, 00
+                       (assoc-in [:characters 1 :saves :body] 21)
+                       (assoc-in [:characters 1 :stress] {:current 4 :min 3})
+                       (assoc-in [:characters 1 :health] {:current 4 :max 12})
+                       (assoc-in [:characters 1 :wounds] {:current 1 :max 3})))
+    :cmds [{:cmd {:type :roll/short-term-recovery :character-id "ch-2"}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}
+           {:type :roll/check :character-id "ch-2" :kind :save :key :body}
+           {:type :roll/check :character-id "ch-2" :kind :save :key :body}
+           {:type :roll/check :character-id "ch-2" :kind :save :key :body}
+           {:type :roll/check :character-id "ch-2" :kind :save :key :body}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 1)
+                    r4 (nth (:rolls s) 3)]
+                ;; GAP #3: 3 failed Body Saves raise Stress 4->7 & 00 crit-succeeds,
+                ;; but no :roll/short-term-recovery automatically resets HP to 12 while keeping 1 Wound
+                (and (= 7 (get-in ch [:stress :current]))
+                     (= :crit-success (:outcome r4))
+                     (= 4 (get-in ch [:health :current]))
+                     (= 1 (get-in ch [:wounds :current])))))}
+
+   ;; 51. 3d6DTL Ep 24 (05:24–05:37, 50:59–51:20): Stress 20/20 overflow lowers Fear Save -1 in darkness
+   {:name "ap/dtl-ep24-stress-20-overflow-fear-save-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk nil)
+                       (assoc-in [:characters 0 :stress] {:current 20 :min 3})
+                       (assoc-in [:characters 0 :saves] {:sanity 25 :fear 38 :body 39})))
+    :cmds [{:type :crew/adjust-stress :character-id "ch-1" :amount 1}
+           {:type :prompt/confirm :prompt-id "pr-41" :key :fear}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                ;; GAP #8: :crew/adjust-stress hardcodes overflow :key :sanity and confirm ignores :key :fear!
+                (and (= 20 (get-in ch [:stress :current]))
+                     (= 24 (get-in ch [:saves :sanity]))
+                     (= 38 (get-in ch [:saves :fear])))))}
+
+   ;; 52. 3d6DTL Ep 24 (54:46–56:02): Sharp at Stress 20 rolls Panic 19 (Heart Attack -> -1 Max Wounds in PSG)
+   {:name "ap/dtl-ep24-heart-attack-panic-19-book-tables-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [18]) ;; literal Panic d20=19 (18+1)
+                       (assoc-in [:characters 0 :stress] {:current 20 :min 3})
+                       (assoc-in [:characters 0 :wounds] {:current 2 :max 3})))
+    :cmds [{:type :room/settings :book-tables? true}
+           {:type :roll/panic :character-id "ch-1"}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))
+                    pr (first (filter #(= :panic (:kind %)) (:prompts s)))]
+                ;; Book Tables mode suppresses generic pack entry 19 (UNMOORED) and keeps entry 19;
+                ;; GAP #11: no built-in Heart Attack -1 Max Wounds transition
+                (and (= 19 (get-in pr [:payload :entry]))
+                     (empty? (get-in pr [:payload :effects]))
+                     (= 3 (get-in ch [:wounds :max])))))}
+
+   ;; 53. 3d6DTL Ep 24 (01:03:19–01:07:37): Multi-hit gunfire (13, 11, 7, 5) crosses 3/3 Max Wounds -> hidden Death Save
+   {:name "ap/dtl-ep24-multi-hit-max-wounds-hidden-death-save"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [2 5 8 4]) ;; reconstructed wound rolls + hidden death save 4
+                       (assoc-in [:characters 3 :armor] nil)
+                       (assoc-in [:characters 3 :health] {:current 16 :max 16})
+                       (assoc-in [:characters 3 :wounds] {:current 0 :max 3})))
+    :cmds [{:type :damage/apply :character-id "ch-4" :amount 13 :wound-type :gunshot}
+           {:type :damage/apply :character-id "ch-4" :amount 11 :wound-type :gunshot}
+           {:type :damage/apply :character-id "ch-4" :amount 7  :wound-type :gunshot}
+           {:type :damage/apply :character-id "ch-4" :amount 25 :wound-type :gunshot}]
+    :expect (fn [s]
+              (let [ch  (nth (:characters s) 3)
+                    ds  (first (:death-saves s))
+                    pvw (vis/visible-state-for s {:role :player :seat-id "seat-4"})]
+                (and (= 3 (get-in ch [:wounds :current]))
+                     (= :dying (:status ch))
+                     (some? ds)
+                     (false? (:revealed? ds))
+                     (empty? (:death-saves pvw)))))}
+
+   ;; 54. 3d6DTL Ep 24 (01:12:02–01:13:44): Finale "crit-success-only" hail-mary check rolls literal 13 < 58
+   {:name "ap/dtl-ep24-finale-crit-only-check-13-fails-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [1 3]) ;; literal 13
+                       (assoc-in [:characters 1 :stats :speed] 48)
+                       (assoc-in [:characters 1 :skills]
+                                 [{:id "sk-ie" :name "Industrial Equipment" :tier :trained
+                                   :pack-ref "industrial-equipment" :override? false}])))
+    :cmds [{:type :roll/check :character-id "ch-2" :kind :stat :key :speed
+            :skill-id "industrial-equipment" :crit-only? true}]
+    :expect (fn [s]
+              (let [r (first (:rolls s))]
+                ;; GAP #10: :crit-only? is ignored, so 13 < 58 reports :success instead of failing crit-only gate
+                (and (= 58 (:target r))
+                     (= 13 (:kept r))
+                     (= :success (:outcome r)))))}
+
+   ;; --- Series 3: The Weekly Scroll — TWS Plays 15 (Mothership 1e: Til Death Do Us Part) ---
+
+   ;; 55. TWS Ep 15 (01:35:35–01:36:16): Spore inhalation Body Save literal 66 crit fail (+1 Stress + Panic prompt) +2 hazard Stress (2->5)
+   {:name "ap/tws-ep15-body-save-66-crit-fail-extra-spore-stress"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [6 6]) ;; literal 66 crit fail
+                       (assoc-in [:characters 3 :saves :body] 30)
+                       (assoc-in [:characters 3 :stress] {:current 2 :min 2})))
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :save :key :body}
+           {:type :crew/adjust-stress :character-id "ch-4" :amount 2}]
+    :expect (fn [s]
+              (let [ch (nth (:characters s) 3)
+                    r  (first (:rolls s))]
+                (and (= :crit-failure (:outcome r))
+                     (= 5 (get-in ch [:stress :current]))
+                     (some #(= :panic (:kind %)) (:prompts s)))))}
+
+   ;; 56. TWS Ep 15 (02:00:29–02:01:25): Regular failed Fear Save [47, 86] vs 17 -> player volunteers Panic Check (reconstructed 12 > 3 holds)
+   {:name "ap/tws-ep15-voluntary-panic-check-after-regular-fail"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4 7  8 6  11]) ;; literal [47, 86] + reconstructed Panic d20=12 (11+1)
+                       (assoc-in [:characters 2 :saves :fear] 17)
+                       (assoc-in [:characters 2 :stress] {:current 2 :min 2})))
+    :cmds [{:type :roll/check :character-id "ch-3" :kind :save :key :fear :advantage :dis}
+           {:type :roll/panic :character-id "ch-3"}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)
+                    ch      (nth (:characters s) 2)]
+                (and (= :failure (:outcome r1))
+                     (= 3 (get-in ch [:stress :current]))
+                     (= 12 (:kept r2))
+                     (= :success (:outcome r2)))))}
+
+   ;; 57. TWS Ep 15 (02:28:51–02:30:00): Heavy gate [-] + ally Help [+] cancels to flat Strength check, literal 12 < 53 passes
+   {:name "ap/tws-ep15-help-cancels-disadvantage-flat-roll"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [1 2]) ;; literal 12
+                       (assoc-in [:characters 3 :stats :strength] 53)))
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :stat :key :strength
+            :advantage (dice/combine-adv true true)}]
+    :expect (fn [s]
+              (let [r (first (:rolls s))]
+                ;; dice/combine-adv cancels [+]/[-], though :roll/check takes only resolved :advantage (GAP #15)
+                (and (= :none (:advantage r))
+                     (= [12] (:dice r))
+                     (= :success (:outcome r)))))}
+
+   ;; 58. TWS Ep 15 (02:45:04–02:46:52, 02:51:58–02:52:31): Strength crowbar melee + 1d5 free roll + retroactive Armor AP 2 undo gap
+   {:name "ap/tws-ep15-crowbar-strength-melee-and-retro-armor-gap"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4 9  3]) ;; reconstructed Strength 49/50 + literal 1d5=4 (3+1)
+                       (assoc-in [:characters 3 :stats :strength] 50)
+                       (assoc-in [:characters 3 :armor] {:name "Heavy Work Clothes" :ap 2 :dr 0 :destroyed? false})
+                       (assoc-in [:characters 3 :health] {:current 14 :max 14})))
+    :cmds [{:type :roll/check :character-id "ch-4" :kind :stat :key :strength}
+           {:type :roll/free :formula "1d5"}
+           {:type :damage/apply :character-id "ch-4" :amount 7 :wound-type :bleeding}
+           {:cmd {:type :damage/undo :character-id "ch-4"}
+            :expect-invalid? true
+            :expect-code :engine/unknown-command}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)
+                    ch      (nth (:characters s) 3)]
+                ;; Strength melee + 1d5=4 + AP 2 soak (7-2=5 -> 9/14 HP, armor destroyed) work;
+                ;; GAP #6: no single-hit :damage/undo when armor was forgotten prior to applying damage
+                (and (= :success (:outcome r1))
+                     (= 4 (:total r2))
+                     (= 9 (get-in ch [:health :current]))
+                     (true? (get-in ch [:armor :destroyed?])))))}])
 
 (defn run-all
   "Runs the entire 4TL45-9000 acceptance catalog against `pack`."

@@ -68,10 +68,17 @@ src/atlas/
   cli.jank                      Headless APE CLI (scenarios, validate, roll, check, panic, damage, create, demo)
   studio.jank                   Thin Sokol/ImGui/imnodes shell + Path 2 canvas handlers
 test/atlas/
-  core_test.jank                Unit & 18-scenario acceptance suite
+  core_test.jank                Unit & 58-scenario acceptance suite (18 core + 40 actual-play)
   studio_views_test.jank        Display-free kit.ui-tree catamorphism & WCAG contrast tests
   gui_acceptance_test.jank      Headless :ui/test-driver null-backend E2E GUI test
 ```
+
+## Actual-Play Acceptance Suites
+
+40 executable `ap/*` scenarios in [`src/atlas/core/scenarios.jank`](src/atlas/core/scenarios.jank) (58 total with the 18 core rules scenarios) are derived from 8 recorded Mothership® 1e actual-play podcast episodes (~14.7 hours) across 3 independent series (*Retro Role Cast — Another Bug Hunt*, *3d6 Down The Line — Gradient Descent*, and *The Weekly Scroll — Til Death Do Us Part*):
+
+- [docs/actual-play-acceptance.md](docs/actual-play-acceptance.md) — per-episode mapping tables (timestamped moments, literal vs reconstructed dice, representable / partial / gap status)
+- [docs/actual-play-gaps.md](docs/actual-play-gaps.md) — 18 code-verified gaps, coverage ceiling, and 5-counter bookkeeping scoreboard
 
 ## Build & Run
 
