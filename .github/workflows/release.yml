@@ -4,7 +4,6 @@ name: release
 # (reusable workflow reads :kit/version); smokes and release stay here.
 on:
   push:
-    branches: [main, cljn-cosmo]
   pull_request:
   workflow_dispatch:
 
@@ -103,7 +102,7 @@ jobs:
 
   release:
     needs: [smoke-linux, smoke-macos, smoke-windows]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -113,12 +112,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="main-${GITHUB_SHA::7}"
+          branch="${GITHUB_REF_NAME//\//-}"
+          tag="${branch}-${GITHUB_SHA::7}"
           cd target
           sha256sum atlas-cli.com atlas-studio.com > SHA256SUMS
-          notes="4TL45-9000 APE binaries from ${GITHUB_SHA}, built by cljn-cosmo v0.4.12 from app.edn."
+          notes="4TL45-9000 APE binaries from ${GITHUB_SHA} (green ${GITHUB_REF_NAME}), built by cljn-cosmo v0.4.12 from app.edn.
+
+          - \`atlas-cli.com\`: headless Mothership 1e CLI (validate, scenarios, roll, check, panic, damage, create, demo)
+          - \`atlas-studio.com\`: native Dear ImGui + imnodes Warden Console & Fog-of-War Crew Terminal
+
+          Fat APEs (x86_64 + aarch64), smoke-verified on Linux, macOS, and Windows."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" atlas-cli.com atlas-studio.com SHA256SUMS --clobber
           else
             gh release create "$tag" atlas-cli.com atlas-studio.com SHA256SUMS --title "$tag" --notes "$notes" --target "$GITHUB_SHA"
           fi
+          echo "released $tag" >> "$GITHUB_STEP_SUMMARY"
