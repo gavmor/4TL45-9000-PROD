@@ -1,11 +1,10 @@
 (ns atlas.gui-acceptance-test
   "Headless GUI acceptance test (`kit.test-driver`, `:ui/test-driver`, null backend):
    drives the real compiled `atlas-studio.com` binary without Xvfb/GPU, verifying:
-   1. Boots cleanly onto 1 OPS with USCSS KESTREL crew roster
-   2. Switches across Warden tabs (2 CREW, 3 MAP, 4 PUZZLES, 7 NOTES & SAFETY)
-   3. Arms a puzzle in 4 PUZZLES, triggers anonymous X-CARD in 7 NOTES & SAFETY
-   4. Switches to CREW TERMINAL (Player View) and verifies fog-of-war UI renders cleanly
-   5. Toggles Spanish (ES) localization live."
+   1. Boots cleanly onto OPS with MV KESTREL DRIFT crew roster
+   2. Switches across Warden modules (CREW, MAP, PUZZLES, COMMS, EVENTS, ROOM)
+   3. Arms AIRLOCK OVERRIDE puzzle in MAP > PUZZLES
+   4. Switches to Crew Phone Terminal and opens EDIT SKILLS overlay."
   (:include "cstdlib")
   (:require [clojure.string :as str]
             [kit.test-driver :as td]))
@@ -42,20 +41,20 @@
     (check! (td/connect-process! {:binary bin :backend :null}) "connect-process!")
     (try
       (check! (td/step! 4) "settle initial frames")
-      (assert-label! "4TL45-9000")
-      (assert-label! "Sgt. Mara Hale")
-      (click! "2 CREW")
-      (assert-label! "Quick-Roll Crew")
-      (click! "3 MAP")
-      (assert-label! "Reveal All Zones")
-      (click! "4 PUZZLES")
-      (click! "Arm Puzzle")
-      (assert-label! "Give Hint")
-      (click! "CREW TERMINAL")
-      (assert-label! "CREW FILE")
-      (assert-label! "NAV")
-      (click! "ES")
-      (assert-label! "FICHA")
+      (assert-label! "MV KESTREL DRIFT")
+      (assert-label! "DESHAWN OKAFOR")
+      (click! "CREW  [2]")
+      (assert-label! "+ NEW CHARACTER")
+      (click! "MAP  [3]")
+      (assert-label! "REVEAL ALL")
+      (click! "PUZZLES")
+      (assert-label! "AIRLOCK OVERRIDE")
+      (click! "COMMS  [4]")
+      (assert-label! "ENGINEERING")
+      (click! "EVENTS  [5]")
+      (assert-label! "BROADCAST NOW")
+      (click! "PHONE")
+      (assert-label! "EDIT SKILLS")
       (println "4TL45-9000 GUI acceptance PASS")
       (finally
         (td/disconnect-process!)))))

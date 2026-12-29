@@ -275,6 +275,126 @@
                :rng rng1
                :seq 40))))
 
+(defn kestrel-drift-room
+  "Deterministic showcase session on MV KESTREL DRIFT (code S6NI8Q, Karpov Mining Station):
+   3 crew (Deshawn Okafor / Moth, Ana Reyes / Wren, Tomas Vega / Kai), 5/9 revealed zones,
+   populated roll feed, #ENGINEERING comms thread, and MEDBAY LOCKER + AIRLOCK OVERRIDE puzzles."
+  [pk]
+  (let [base    (initial-room pk {:name "MV KESTREL DRIFT" :code "S6NI8Q" :mode :one-shot :seed 101})
+        m0      (or (pack/starter-map-by-id "karpov-mining-station")
+                    (first (pack/load-starter-maps)))
+        mparts  (when m0 (starter-map->room-parts m0))
+        zones'  (vec (map-indexed (fn [i z] (assoc z :revealed? (< i 5)))
+                                  (or (:zones mparts) [])))
+        skill-by-id (into {} (map (fn [s] [(:id s) s]) (:skills pk)))
+        mk-sk   (fn [sid]
+                  (let [sd (get skill-by-id sid)]
+                    {:id (str "sk-" sid) :pack-ref sid
+                     :name (pack/pack-text :en (:name sd))
+                     :tier (or (:tier sd) :trained)}))
+        ch1     {:id "ch-1" :seat-id "seat-1" :name "DESHAWN OKAFOR" :callsign "MOTH"
+                 :pronouns "" :class-id "marine" :status :active :claimable? false
+                 :stats {:strength 40 :speed 44 :intellect 36 :combat 44}
+                 :saves {:sanity 22 :fear 49 :body 35}
+                 :health {:current 15 :max 15}
+                 :wounds {:current 0 :max 3}
+                 :stress {:current 3 :min 2}
+                 :high-score 0 :credits 110 :armor nil :weapons [] :items []
+                 :skills [(mk-sk "military-training") (mk-sk "athletics") (mk-sk "firearms")]
+                 :conditions [] :traits [] :trinket "" :patch "" :bleeding 0 :death-save-in nil}
+        ch2     {:id "ch-2" :seat-id "seat-2" :name "ANA REYES" :callsign "WREN"
+                 :pronouns "" :class-id "scientist" :status :active :claimable? false
+                 :stats {:strength 29 :speed 34 :intellect 48 :combat 30}
+                 :saves {:sanity 46 :fear 31 :body 33}
+                 :health {:current 13 :max 13}
+                 :wounds {:current 0 :max 2}
+                 :stress {:current 6 :min 2}
+                 :high-score 0 :credits 140 :armor nil :weapons [] :items []
+                 :skills [(mk-sk "zoology") (mk-sk "chemistry") (mk-sk "field-medicine")]
+                 :conditions [] :traits [] :trinket "" :patch "" :bleeding 0 :death-save-in nil}
+        ch3     {:id "ch-3" :seat-id "seat-3" :name "TOMAS VEGA" :callsign "KAI"
+                 :pronouns "" :class-id "teamster" :status :active :claimable? false
+                 :stats {:strength 44 :speed 38 :intellect 35 :combat 35}
+                 :saves {:sanity 30 :fear 36 :body 45}
+                 :health {:current 13 :max 13}
+                 :wounds {:current 0 :max 2}
+                 :stress {:current 3 :min 2}
+                 :high-score 0 :credits 90 :armor nil :weapons [] :items []
+                 :skills [(mk-sk "industrial-equipment") (mk-sk "zero-g") (mk-sk "mechanical-repair")]
+                 :conditions [] :traits [] :trinket "" :patch "" :bleeding 0 :death-save-in nil}
+        seats   [{:id "seat-warden" :display-name "WARDEN" :role :warden :connected? true :character-id nil}
+                 {:id "seat-1" :display-name "MOTH" :role :player :connected? true :character-id "ch-1"}
+                 {:id "seat-2" :display-name "WREN" :role :player :connected? true :character-id "ch-2"}
+                 {:id "seat-3" :display-name "KAI"  :role :player :connected? true :character-id "ch-3"}]
+        crew-toks
+        [{:id "tok-ch-1" :map-id (:id m0) :kind :crew :icon "tok.crew" :glyph "O"
+          :label "OKAFOR" :x 704.0 :y 336.0 :hidden? false :character-id "ch-1"
+          :locked? false :rot 0 :blind? false :door nil :puzzle-id nil}
+         {:id "tok-ch-2" :map-id (:id m0) :kind :crew :icon "tok.crew" :glyph "R"
+          :label "REYES"  :x 256.0 :y 176.0 :hidden? false :character-id "ch-2"
+          :locked? false :rot 0 :blind? false :door nil :puzzle-id nil}
+         {:id "tok-ch-3" :map-id (:id m0) :kind :crew :icon "tok.crew" :glyph "V"
+          :label "VEGA"   :x 578.0 :y 176.0 :hidden? false :character-id "ch-3"
+          :locked? false :rot 0 :blind? false :door nil :puzzle-id nil}
+         {:id "tok-mon-1" :map-id (:id m0) :kind :monster :icon "tok.monster" :glyph "!"
+          :label "UNKNOWN" :x 1120.0 :y 544.0 :hidden? true :character-id nil
+          :locked? false :rot 0 :blind? false :door nil :puzzle-id nil}]
+        base-toks (mapv (fn [tk]
+                          (cond
+                            (:door tk)
+                            (assoc tk :label (if (= "obj.door_double" (:icon tk)) "DOUBLE DOOR" "DOOR"))
+                            (= "karpov-mining-station-o4" (:id tk))
+                            (assoc tk :x 1060.0)
+                            :else tk))
+                        (or (:tokens mparts) []))
+        tokens' (into base-toks crew-toks)
+        en-puzzles
+        (vec (keep-indexed
+              (fn [i entry]
+                (when (and (= :en (:locale entry))
+                           (contains? #{"MEDBAY LOCKER" "AIRLOCK OVERRIDE"}
+                                      (get-in entry [:puzzle :name])))
+                  (assoc (:puzzle entry) :id (str "puz-" (inc i)))))
+              (or (:puzzles pk) [])))
+        ch-eng  {:id "chan-eng" :name "ENGINEERING"
+                 :member-ids ["seat-warden" "seat-1" "seat-3"] :open? true}
+        msgs    [{:id "msg-1" :channel-id "chan-eng" :to-seat-id nil :time "11:45"
+                  :from-seat-id "seat-3" :from-name "VEGA"
+                  :body "Reactor two is cycling on its own. Not me." :sent-at 1001}
+                 {:id "msg-2" :channel-id "chan-eng" :to-seat-id nil :time "11:45"
+                  :from-seat-id "seat-1" :from-name "OKAFOR"
+                  :body "On my way down. Keep the hatch sealed." :sent-at 1002}
+                 {:id "msg-3" :channel-id "chan-eng" :to-seat-id nil :time "11:45"
+                  :from-seat-id "seat-warden" :from-name "WARDEN"
+                  :body "You both hear it knock from the other side." :sent-at 1003}]
+        rolls   [{:id "rl-1" :time "11:45" :actor-id "ch-1" :actor-name "DESHAWN OKAFOR"
+                  :kind :stat :label "STRENGTH" :formula "D100" :dice [98] :total 98 :target 40
+                  :outcome :failure :stress-delta 1 :visibility :open}
+                 {:id "rl-2" :time "11:45" :actor-id "ch-2" :actor-name "ANA REYES"
+                  :kind :stat :label "STRENGTH" :formula "D100" :dice [42] :total 42 :target 29
+                  :outcome :failure :stress-delta 1 :visibility :open}
+                 {:id "rl-3" :time "11:45" :actor-id "ch-3" :actor-name "TOMAS VEGA"
+                  :kind :stat :label "STRENGTH" :formula "D100" :dice [5] :total 5 :target 44
+                  :outcome :success :stress-delta 0 :visibility :open}
+                 {:id "rl-4" :time "11:45" :actor-id "ch-1" :actor-name "DESHAWN OKAFOR"
+                  :kind :save :label "FEAR SAVE" :formula "D100" :dice [45] :total 45 :target 49
+                  :outcome :success :stress-delta 0 :visibility :open}]]
+    (-> base
+        (assoc-in [:room :status] :live)
+        (assoc-in [:room :session] 1)
+        (assoc-in [:room :settings :sheet-lock?] true)
+        (assoc :seats seats
+               :characters [ch1 ch2 ch3]
+               :map (:map mparts)
+               :zones zones'
+               :tokens tokens'
+               :puzzles en-puzzles
+               :rolls rolls
+               :channels [ch-eng]
+               :messages msgs
+               :mails []
+               :seq 40))))
+
 ;; ---------- Command Handlers (Flat HashMap Dispatch, zero `case`) ----------
 
 (defn- handle-room-settings [_pk state cmd]

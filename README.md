@@ -8,24 +8,46 @@ Runs natively on Linux, macOS, and Windows from a single portable binary with ze
 
 ## Screenshots
 
-Captured directly from the compiled `atlas-studio.com` APE binary via `kit.test-driver` (`:backend :xvfb`, 1280×800):
+All 14 screens recreated directly from the compiled `atlas-studio.com` APE binary via `kit.test-driver` (9 desktop views at **1440×900** and 5 crew phone views at **390×844**):
 
-### 1 OPS — Warden Console (Night Watch CRT)
-![1 OPS — Warden Console with crew vital cards, slash command bar, prompts, and roll feed](docs/screenshots/01-ops-night-watch.png)
+### For everyone: Home
+![The public Home: the access code, JOIN and the Warden's entry](docs/assets/screens/home.png)
 
-### 2 CREW — Character Sheet & Interactive `imnodes` Skill Tree DAG
-![2 CREW — Character sheet editor and interactive Mothership 1e imnodes skill tree](docs/screenshots/02-crew-skill-tree.png)
+### The Warden's console (desktop, 1440×900)
 
-### 3 MAP — Tactical CRT Deckplan, Fog of War, Doors & Range Ruler
-![3 MAP — Kestrel-Class Freighter tactical deckplan with fog-of-war zones, doors, tokens, and range-band ruler](docs/screenshots/03-map-deckplan.png)
+**ROOM: invite the table.**
+![The invite panel with the room's QR code](docs/assets/screens/room-invite.png)
 
-### 4 PUZZLES — Hardware Locks (Keypad / Password / Wires / Dials)
-![4 PUZZLES — Live armed Keypad puzzle run with Warden secret view and controls](docs/screenshots/04-puzzles-live.png)
+**OPS: run the session.**
+![OPS: crew cards, prompts, the roll feed and the dock](docs/assets/screens/ops.png)
 
-### Crew Terminal (Player View, Spanish ES) & Fog-of-War NAV
-![Crew Terminal — Spanish Player View with public roster and roll feed](docs/screenshots/05-crew-terminal-es.png)
+**CREW: the character sheets.**
+![CREW: the roster and a character's sheet in the editor](docs/assets/screens/crew.png)
 
-![Crew Terminal NAV — Strict fail-closed Fog-of-War player deckplan view](docs/screenshots/06-crew-nav-fow.png)
+**The skill tree (Creation Wizard, Step 5).**
+![The creation wizard's skill tree: class skills picked, one skill pointed at with its lines lit](docs/assets/screens/skills.png)
+
+**MAP: deckplans with fog of war.**
+![MAP in PLAY: revealed and hidden zones, tokens and doors](docs/assets/screens/map.png)
+
+**PUZZLES: locks the crew must open.**
+![MAP's PUZZLES: a WIRES puzzle in play with its answer and controls, and the library](docs/assets/screens/puzzles.png)
+
+**COMMS: messages in the fiction.**
+![COMMS: a channel with messages from the crew and the Warden](docs/assets/screens/comms.png)
+
+**EVENTS: the ship speaks.**
+![EVENTS: composing a hull breach, with the phone preview](docs/assets/screens/events.png)
+
+### The crew's terminal (phone, 390×844)
+
+<p>
+  <img src="docs/assets/screens/phone-crew.png" width="200" alt="The crew file on a phone: vitals, stats and saves with ROLL">
+  <img src="docs/assets/screens/phone-skills.png" width="200" alt="EDIT SKILLS on a phone: the same skill tree with its lines">
+  <img src="docs/assets/screens/phone-nav.png" width="200" alt="NAV on a phone: the revealed part of the deckplan and the player's own token">
+  <img src="docs/assets/screens/phone-event.png" width="200" alt="A ship event taking the phone's screen: HULL BREACH">
+  <img src="docs/assets/screens/phone-puzzle.png" width="200" alt="A WIRES puzzle on a phone: five cables, the blue one cut, and the clock">
+</p>
 
 ## Features
 

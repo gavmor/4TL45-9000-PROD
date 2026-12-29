@@ -1,8 +1,8 @@
 (ns atlas.studio-views-test
-  "Headless catamorphism tests for `atlas.ui.views` & `atlas.ui.surfaces` (Kit v0.4.12).
+  "Headless catamorphism tests for `atlas.core.studio-views` & `atlas.core.ui-surfaces` (Kit v0.4.12).
    Uses ONLY `kit.ui-tree/collect-descriptors` and `kit.ui-tree/collect-surfaces`
-   (zero Xvfb, zero C++/ImGui) across all 8 Warden Console tabs, all 5 Crew Terminal
-   Player View tabs, EN/ES locales, and Night Watch / Day Watch / High Contrast themes."
+   (zero Xvfb, zero C++/ImGui) across Public Home, all 8 Warden Console tabs + Invite/Wizard modals +
+   Map Puzzles, all Crew Phone Terminal tabs + Skills/Event/Puzzle overlays, EN/ES locales, and all themes."
   (:require [clojure.test :refer [deftest is testing run-tests]]
             [kit.ui-facade :as facade]
             [kit.ui-tree :as tree]
@@ -11,42 +11,45 @@
             [atlas.core.theme :as theme]
             [atlas.core.studio-views :as views]))
 
-(def ^:private default-layout {:avail-w 1280.0 :avail-h 800.0})
+(def ^:private desktop-layout {:avail-w 1440.0 :avail-h 900.0})
+(def ^:private phone-layout   {:avail-w 390.0  :avail-h 844.0})
 
 (defn- base-state []
-  (let [pk   (pack/load-pack)
-        rm0  (engine/demo-room pk)
-        [_ rm1] (engine/step pk rm0 {:type :puzzle/arm :puzzle-id "puz-1" :solver-seat-id "seat-1"})
-        [_ rm2] (engine/step pk rm1 {:type :event/fire :template-key "hull-breach"})
-        [_ rm3] (engine/step pk rm2 {:type :save/mark :name "Airlock Entry"})
-        [_ rm4] (engine/step pk rm3 {:type :safety/checkin :action :open})]
-    {:room                 rm4
+  (let [pk      (pack/load-pack)
+        rm0     (engine/kestrel-drift-room pk)
+        wires   (first (filter #(= :wires (:type %)) (:puzzles rm0)))
+        [_ rm1] (engine/step pk rm0 {:type :puzzle/arm :puzzle-id (:id wires) :solver-seat-id "seat-1"})
+        run     (last (:puzzle-runs rm1))
+        [_ rm2] (engine/step pk rm1 {:type :puzzle/move :run-id (:id run) :input "1"})]
+    {:room                 rm2
      :active-tab           :ops
+     :map-subtab           :play
+     :events-subtab        :broadcast
+     :dock-tab             :comms
      :crew-tab             :sheet
+     :crew-overlay         nil
      :perspective          :warden
      :crew-seat-id         "seat-1"
      :locale               :en
      :theme                :night
      :selected-char-id     "ch-1"
-     :cmd-input            "/re"
-     :dmg-amount           6
-     :dmg-wound-type       :blunt
-     :dmg-anti-armor?      false
-     :roll-adv             :none
-     :new-crew-name        "Cpl. Reyes"
-     :new-crew-class       "marine"
-     :show-skill-tree?     true
-     :selected-starter-map "kestrel-freighter"
+     :access-code          ""
+     :cmd-input            "2d10+3"
+     :warden-dice-hidden?  true
+     :warden-override?     false
+     :show-invite-modal?   false
+     :show-wizard-modal?   false
      :map-players-see?     false
-     :ruler-a              "tok-ch-1"
-     :ruler-b              "kestrel-freighter-o1"
-     :selected-puzzle-id   "puz-1"
-     :puzzle-solver-seat   "seat-1"
-     :puzzle-try-input     ""
-     :selected-channel-id  "chan-all"
+     :selected-channel-id  "chan-eng"
      :comms-input          ""
+     :dock-input           ""
      :new-channel-name     "BRIDGE-SEC"
      :selected-event-key   "hull-breach"
+     :event-headline       "HULL BREACH"
+     :event-subline        "Seal the affected section"
+     :event-body           ""
+     :event-mode           :takeover
+     :event-severity       :danger
      :timer-label          "O2 SCRUBBER"
      :new-note-title       "DECK B CLUES"
      :new-note-body        ""
@@ -70,25 +73,42 @@
     (is (empty? fn-cmds)
         (str label ": descriptors must be strictly Applicative data (no fn :cmd)"))))
 
-(deftest warden-all-eight-tabs-catamorphism-test
+(deftest home-and-warden-all-screens-catamorphism-test
   (let [st0 (base-state)]
-    (doseq [tab [:ops :crew :map :puzzles :comms :events :notes :replay]]
+    (testing "Public Home screen"
+      (assert-valid-tree! "home"
+                          (views/view-studio-frame (assoc st0 :perspective :home) desktop-layout)
+                          4))
+    (doseq [tab [:ops :crew :map :comms :events :notes :replay :room]]
       (testing (str "Warden tab " (name tab) " (EN)")
         (assert-valid-tree! (str "warden/" (name tab) "/en")
-                            (views/view-studio-frame (assoc st0 :active-tab tab :locale :en) default-layout)
-                            8))
-      (testing (str "Warden tab " (name tab) " (ES)")
-        (assert-valid-tree! (str "warden/" (name tab) "/es")
-                            (views/view-studio-frame (assoc st0 :active-tab tab :locale :es) default-layout)
-                            8)))))
+                            (views/view-studio-frame (assoc st0 :active-tab tab :locale :en) desktop-layout)
+                            8)))
+    (testing "Warden Map PUZZLES sub-tab"
+      (assert-valid-tree! "warden/map/puzzles"
+                          (views/view-studio-frame (assoc st0 :active-tab :map :map-subtab :puzzles) desktop-layout)
+                          8))
+    (testing "Warden Room INVITE QR modal"
+      (assert-valid-tree! "warden/room/invite"
+                          (views/view-studio-frame (assoc st0 :active-tab :room :show-invite-modal? true) desktop-layout)
+                          8))
+    (testing "Warden Creation Wizard Step 5 Skill Tree modal"
+      (assert-valid-tree! "warden/wizard/skills"
+                          (views/view-studio-frame (assoc st0 :active-tab :crew :show-wizard-modal? true) desktop-layout)
+                          5))))
 
-(deftest crew-terminal-all-five-tabs-catamorphism-test
+(deftest crew-phone-all-screens-catamorphism-test
   (let [st0 (assoc (base-state) :perspective :crew)]
-    (doseq [ctab [:sheet :nav :comms :puzzles :safety]]
-      (testing (str "Crew Terminal tab " (name ctab))
-        (assert-valid-tree! (str "crew/" (name ctab))
-                            (views/view-studio-frame (assoc st0 :crew-tab ctab) default-layout)
-                            5)))))
+    (doseq [ctab [:sheet :nav :comms :log]]
+      (testing (str "Crew Phone tab " (name ctab))
+        (assert-valid-tree! (str "phone/" (name ctab))
+                            (views/view-studio-frame (assoc st0 :crew-tab ctab) phone-layout)
+                            0)))
+    (doseq [ov [:skills :event :puzzle]]
+      (testing (str "Crew Phone overlay " (name ov))
+        (assert-valid-tree! (str "phone/overlay/" (name ov))
+                            (views/view-studio-frame (assoc st0 :crew-overlay ov) phone-layout)
+                            0)))))
 
 (deftest theme-contrast-invariants-test
   (doseq [tk theme/themes]

@@ -1,15 +1,12 @@
 (ns atlas.studio
-  "4TL45-9000 Studio — Thin Imperative Shell over Pure Initial Encoding (`atlas.ui.views`).
+  "4TL45-9000 Studio — Thin Imperative Shell over Pure Initial Encoding (`atlas.core.studio-views`).
    Architectural invariants (Kit v0.4.12):
-   - All view trees are pure data in `atlas.ui.views` / `atlas.ui.surfaces`
+   - All view trees are pure data in `atlas.core.studio-views` / `atlas.core.ui-surfaces`
      (verified display-free by `atlas.studio-views-test` and `lein cosmo check-ui-facade`).
-   - All layout + interactive facade controls interpret through `kit.ui-components/render!`.
-   - Path 2 `app-handlers` render ONLY custom canvas / display widgets:
-     * `:atlas/skill-tree` (`imnodes` Mothership 1e Skill Tree DAG)
-     * `:atlas/deckplan`   (`ImDrawList` CRT tactical deckplan with FoW zones, doors, tokens & range ruler)
-     * `:atlas/vital-gauge`, `:atlas/bold-text`, `:atlas/bold-colored`, `:atlas/text-wrapped`, `:atlas/section-header`
-   - All commands route through one flat HashMap `emit!` dispatcher to pure `atlas.core.engine/step`."
+   - All interactive controls route through `kit.ui-components/render!` and one flat HashMap `emit!`.
+   - Path 2 `app-handlers` render CRT canvas & display widgets using `plot_bridge.hpp` primitives."
   (:include "cstdlib")
+  (:include "cmath")
   (:include "plot_bridge.hpp")
   (:require [clojure.string :as str]
             [kit.diag :as diag]
@@ -26,12 +23,12 @@
                           ui.text                     text
                           ui.text_colored             text-colored
                           ui.text_wrapped             text-wrapped
+                          ui.text_scaled_wrapped      text-scaled-wrapped
+                          ui.text_strikethrough       text-strikethrough
                           ui.push_font_bold           push-font-bold
                           ui.pop_font                 pop-font
                           ui.separator_text           separator-text
                           ui.dummy                    dummy
-                          ui.progress                 progress-bar
-                          ui.set_next_item_width      set-next-item-width
                           ui.content_avail_x          content-avail-x
                           ui.content_avail_y          content-avail-y
                           ui.cursor_screen_x          cursor-screen-x
@@ -39,71 +36,61 @@
                           ui.set_cursor_screen        set-cursor-screen
                           ui.add_line_screen          add-line-screen
                           ui.add_rect_screen          add-rect-screen
-                          ui.add_circle_filled_screen add-circle-filled-screen
-                          ui.nodes_begin              nodes-begin
-                          ui.nodes_end                nodes-end
-                          ui.node_begin               node-begin
-                          ui.node_end                 node-end
-                          ui.node_input               node-input
-                          ui.node_output              node-output
-                          ui.node_link                node-link
-                          ui.node_title_color         node-title-color
-                          ui.node_title_color_pop     node-title-color-pop
-                          ui.begin_child_plain        begin-child-plain
-                          ui.end_child                end-child}))
+                          ui.add_circle_filled_screen add-circle-filled-screen}))
 
-(def ^:private valid-warden-tabs #{:ops :crew :map :puzzles :comms :events :notes :replay})
-(def ^:private valid-crew-tabs   #{:sheet :nav :comms :puzzles :safety})
+(def ^:private valid-warden-tabs #{:ops :crew :map :comms :events :notes :replay :room})
+(def ^:private valid-crew-tabs   #{:sheet :nav :comms :log})
 
 (defn valid-studio-state?
-  "Atom :validator enforcing structural Studio invariants before any swap! commits."
   [st]
   (boolean
    (and (map? st)
         (contains? valid-warden-tabs (:active-tab st))
         (contains? valid-crew-tabs (:crew-tab st))
-        (contains? #{:warden :crew} (:perspective st))
+        (contains? #{:home :warden :crew} (:perspective st))
         (contains? #{:en :es} (:locale st))
         (contains? #{:night :day :high-contrast} (:theme st))
         (map? (:room st)))))
 
 (defn- initial-studio-state []
-  {:room                 (engine/demo-room (pack/load-pack))
-   :active-tab           :ops
-   :crew-tab             :sheet
-   :sync-tab             nil
-   :sync-crew-tab        nil
-   :perspective          :warden
-   :crew-seat-id         "seat-1"
-   :locale               :en
-   :theme                :night
-   :selected-char-id     "ch-1"
-   :cmd-input            ""
-   :dmg-amount           6
-   :dmg-wound-type       :blunt
-   :dmg-anti-armor?      false
-   :roll-adv             :none
-   :new-crew-name        "Cpl. Reyes"
-   :new-crew-class       "marine"
-   :show-skill-tree?     true
-   :selected-starter-map "kestrel-freighter"
-   :map-players-see?     false
-   :ruler-a              "tok-ch-1"
-   :ruler-b              "kestrel-freighter-o1"
-   :selected-puzzle-id   "puz-1"
-   :puzzle-solver-seat   "seat-1"
-   :puzzle-try-input     ""
-   :selected-channel-id  "chan-all"
-   :comms-input          ""
-   :new-channel-name     "BRIDGE-SEC"
-   :selected-event-key   "hull-breach"
-   :timer-label          "O2 SCRUBBER"
-   :new-note-title       "DECK B CLUES"
-   :new-note-body        ""
-   :save-name            "Checkpoint"
-   :replay-idx           0
-   :confirm-armed        nil
-   :status-msg           nil})
+  (let [pk (pack/load-pack)
+        rm (engine/kestrel-drift-room pk)]
+    {:room                 rm
+     :active-tab           :ops
+     :map-subtab           :play
+     :events-subtab        :broadcast
+     :dock-tab             :comms
+     :crew-tab             :sheet
+     :crew-overlay         nil
+     :perspective          :warden
+     :crew-seat-id         "seat-1"
+     :locale               :en
+     :theme                :night
+     :selected-char-id     "ch-1"
+     :access-code          ""
+     :cmd-input            "2d10+3 · d100 · /COMMAND"
+     :warden-dice-hidden?  true
+     :warden-override?     false
+     :show-invite-modal?   false
+     :show-wizard-modal?   false
+     :map-players-see?     false
+     :selected-channel-id  "chan-eng"
+     :comms-input          ""
+     :dock-input           ""
+     :new-channel-name     "BRIDGE-SEC"
+     :selected-event-key   "hull-breach"
+     :event-headline       "HULL BREACH"
+     :event-subline        "Seal the affected section"
+     :event-body           ""
+     :event-mode           :takeover
+     :event-severity       :danger
+     :timer-label          "O2 SCRUBBER"
+     :new-note-title       "DECK B CLUES"
+     :new-note-body        ""
+     :save-name            "Checkpoint"
+     :replay-idx           0
+     :confirm-armed        nil
+     :status-msg           nil}))
 
 (defonce app-state (atom nil))
 (defonce ^:private booted? (atom false))
@@ -128,25 +115,56 @@
                   (double txr) (double txg) (double txb))
     (reset! applied-theme theme-k)))
 
+(defn- arm-showcase-wires [rm]
+  (let [pk    (pack/load-pack)
+        wires (first (filter #(= :wires (:type %)) (:puzzles rm)))]
+    (if-not wires
+      rm
+      (let [[s1 rm1] (engine/step pk rm {:type :puzzle/arm :puzzle-id (:id wires)
+                                         :solver-seat-id "seat-1" :fresh? false})
+            run      (when (= :valid s1) (last (:puzzle-runs rm1)))
+            [s2 rm2] (if run
+                       (engine/step pk rm1 {:type :puzzle/move :run-id (:id run) :input "1"})
+                       [:err nil])]
+        (if (= :valid s2) rm2 (if (= :valid s1) rm1 rm))))))
+
 (defn- ensure-initialized! []
   (when-not @booted?
     (reset! booted? true)
-    (let [base  (initial-studio-state)
-          v-env (getenv-str "ATLAS_VIEW")
-          l-env (getenv-str "ATLAS_LOCALE")
-          t-env (getenv-str "ATLAS_THEME")
-          p-env (getenv-str "ATLAS_PERSPECTIVE")
-          st0   (cond-> base
-                  (and v-env (contains? valid-warden-tabs (keyword v-env)))
-                  (assoc :active-tab (keyword v-env) :sync-tab (keyword v-env))
-                  (= "es" l-env) (assoc :locale :es)
-                  (and t-env (contains? #{:night :day :high-contrast} (keyword t-env)))
-                  (assoc :theme (keyword t-env))
-                  (= "crew" p-env) (assoc :perspective :crew))]
+    (let [base    (initial-studio-state)
+          p-env   (getenv-str "ATLAS_PERSPECTIVE")
+          v-env   (getenv-str "ATLAS_VIEW")
+          mt-env  (getenv-str "ATLAS_MAP_TAB")
+          mod-env (getenv-str "ATLAS_MODAL")
+          ph-env  (getenv-str "ATLAS_ROOM_PHASE")
+          ct-env  (getenv-str "ATLAS_CREW_TAB")
+          co-env  (getenv-str "ATLAS_CREW_OVERLAY")
+          aw-env  (getenv-str "ATLAS_ARM_WIRES")
+          l-env   (getenv-str "ATLAS_LOCALE")
+          t-env   (getenv-str "ATLAS_THEME")
+          st0     (cond-> base
+                    (and p-env (contains? #{:home :warden :crew} (keyword p-env)))
+                    (assoc :perspective (keyword p-env))
+                    (and v-env (contains? valid-warden-tabs (keyword v-env)))
+                    (assoc :active-tab (keyword v-env))
+                    (and mt-env (contains? #{:setup :play :puzzles} (keyword mt-env)))
+                    (assoc :map-subtab (keyword mt-env))
+                    (= "invite" mod-env)        (assoc :show-invite-modal? true)
+                    (= "wizard-skills" mod-env) (assoc :show-wizard-modal? true)
+                    (= "lobby" ph-env)          (-> (assoc-in [:room :room :status] :lobby)
+                                                    (assoc-in [:room :room :session] 0))
+                    (= "1" aw-env)              (update :room arm-showcase-wires)
+                    (and ct-env (contains? valid-crew-tabs (keyword ct-env)))
+                    (assoc :crew-tab (keyword ct-env))
+                    (and co-env (contains? #{:skills :event :puzzle} (keyword co-env)))
+                    (assoc :crew-overlay (keyword co-env))
+                    (= "es" l-env)              (assoc :locale :es)
+                    (and t-env (contains? #{:night :day :high-contrast} (keyword t-env)))
+                    (assoc :theme (keyword t-env)))]
       (reset! app-state st0)
       (set-validator! app-state valid-studio-state?)
       (diag/ensure-init! "ATLAS_DEBUG" app-state
-                         #(select-keys % [:perspective :active-tab :crew-tab :locale :theme]))
+                         #(select-keys % [:perspective :active-tab :map-subtab :crew-tab :crew-overlay]))
       (apply-theme! (:theme st0))
       (diag/milestone! "4TL45-9000 Studio booted:" (get-in st0 [:room :room :name])))))
 
@@ -159,52 +177,51 @@
              (let [res (engine/step pk (:room st) eng-cmd)]
                (if (= :valid (first res))
                  (let [rm' (second res)]
-                   (assoc st
-                          :room rm'
+                   (assoc st :room rm'
                           :replay-idx (max 0 (dec (count (:history rm'))))
                           :status-msg nil))
                  (assoc st :status-msg (str "ERR: " (:msg (second res))))))))))
-
-(defn- emit-view! [{:keys [view]}]
-  (swap! app-state
-         (fn [st]
-           (if (= :crew (:perspective st))
-             (if (contains? valid-crew-tabs view)
-               (assoc st :crew-tab view)
-               st)
-             (if (contains? valid-warden-tabs view)
-               (assoc st :active-tab view)
-               st)))))
 
 (def ^:private studio-cmd-handlers
   {:engine
    (fn [{:keys [cmd]}] (dispatch-engine! cmd))
 
+   :studio/set-perspective
+   (fn [{:keys [value]}]
+     (swap! app-state assoc :perspective value :show-invite-modal? false :show-wizard-modal? false :crew-overlay nil))
+
    :studio/toggle-perspective
    (fn [_]
      (swap! app-state (fn [st]
-                        (let [nxt (if (= :warden (:perspective st)) :crew :warden)]
-                          (assoc st :perspective nxt :status-msg nil)))))
+                        (assoc st :perspective (if (= :warden (:perspective st)) :crew :warden)
+                               :show-invite-modal? false :show-wizard-modal? false :crew-overlay nil))))
 
-   :studio/select-crew-seat
+   :studio/set-locale
    (fn [{:keys [value]}]
-     (swap! app-state assoc :crew-seat-id value))
+     (swap! app-state assoc :locale value))
 
-   :studio/toggle-locale
+   :studio/toggle-invite-modal
    (fn [_]
-     (swap! app-state update :locale #(if (= :es %) :en :es)))
+     (swap! app-state (fn [st]
+                        (assoc st :active-tab :room :show-invite-modal? (not (:show-invite-modal? st))))))
 
-   :studio/cycle-theme
+   :studio/open-wizard-skills
    (fn [_]
-     (let [nxt (theme/next-theme (:theme @app-state))]
-       (swap! app-state assoc :theme nxt)
-       (apply-theme! nxt)))
+     (swap! app-state assoc :show-wizard-modal? true))
+
+   :studio/edit-char
+   (fn [{:keys [value]}]
+     (swap! app-state assoc :selected-char-id value :active-tab :crew))
+
+   :studio/set-field
+   (fn [{:keys [key value]}]
+     (swap! app-state assoc key value))
 
    :studio/save-room
    (fn [_]
      (let [res (kedn/write-file! "room.edn" (engine/room->edn-payload (:room @app-state)))]
        (swap! app-state assoc :status-msg
-              (if (= :ok (first res)) "Saved room to room.edn" (str "Save failed: " (:msg (second res)))))))
+              (if (= :ok (first res)) "Saved room.edn" (str "Save failed: " (:msg (second res)))))))
 
    :studio/load-room
    (fn [_]
@@ -216,132 +233,62 @@
              (swap! app-state assoc :status-msg (:msg (second parsed)))))
          (swap! app-state assoc :status-msg (str "Load failed: " (:msg (second res)))))))
 
-   :studio/set-field
-   (fn [{:keys [key value]}]
-     (swap! app-state assoc key value))
-
    :studio/exec-cmd
    (fn [_]
      (let [line (:cmd-input @app-state)]
-       (when-not (str/blank? line)
+       (when (and (not (str/blank? line)) (str/starts-with? (str/trim line) "/"))
          (dispatch-engine! {:type :command/exec :line line})
          (swap! app-state assoc :cmd-input ""))))
 
    :studio/quick-roll
    (fn [{:keys [character-id kind key]}]
-     (dispatch-engine! {:type :roll/check :character-id character-id
-                        :kind kind :key key :advantage (:roll-adv @app-state :none)}))
-
-   :studio/ops-damage
-   (fn [_]
-     (let [st @app-state]
-       (dispatch-engine! {:type :damage/apply
-                          :character-id (:selected-char-id st)
-                          :amount (long (or (:dmg-amount st) 6))
-                          :wound-type (or (:dmg-wound-type st) :blunt)
-                          :anti-armor? (boolean (:dmg-anti-armor? st))})))
-
-   :studio/ops-panic
-   (fn [_]
-     (let [st @app-state]
-       (dispatch-engine! {:type :roll/panic :character-id (:selected-char-id st)
-                          :advantage (:roll-adv st :none)})))
-
-   :studio/ops-rest
-   (fn [_]
-     (let [st @app-state]
-       (dispatch-engine! {:type :roll/rest :character-id (:selected-char-id st)
-                          :advantage (:roll-adv st :none)})))
-
-   :studio/ops-demand-fear
-   (fn [_]
-     (let [st @app-state]
-       (dispatch-engine! {:type :demand/issue :kind :save :key :fear
-                          :advantage (:roll-adv st :none)})))
-
-   :studio/quick-create-crew
-   (fn [_]
-     (let [st @app-state]
-       (dispatch-engine! {:type :crew/quick-create
-                          :name (or (:new-crew-name st) "Recruit")
-                          :callsign (or (:new-crew-name st) "CREW")
-                          :class-id (or (:new-crew-class st) "marine")})))
-
-   :studio/start-wizard
-   (fn [_]
-     (let [st @app-state]
-       (dispatch-engine! {:type :wizard/start
-                          :name (or (:new-crew-name st) "Recruit")
-                          :callsign (or (:new-crew-name st) "ROOKIE")
-                          :class-id (or (:new-crew-class st) "marine")})))
-
-   :studio/wizard-toggle-loadout
-   (fn [{:keys [value]}]
-     (dispatch-engine! {:type :wizard/update :forgo-loadout? (boolean value)}))
-
-   :studio/wizard-cancel
-   (fn [_]
-     (swap! app-state assoc-in [:room :wizard] nil))
-
-   :studio/load-starter-map
-   (fn [_]
-     (dispatch-engine! {:type :map/load-starter :map-id (:selected-starter-map @app-state)}))
-
-   :studio/arm-puzzle
-   (fn [_]
-     (let [st @app-state]
-       (dispatch-engine! {:type :puzzle/arm
-                          :puzzle-id (:selected-puzzle-id st)
-                          :solver-seat-id (:puzzle-solver-seat st)
-                          :fresh? false})))
-
-   :studio/submit-puzzle-move
-   (fn [{:keys [run-id]}]
-     (let [inp (:puzzle-try-input @app-state)]
-       (when-not (str/blank? inp)
-         (dispatch-engine! {:type :puzzle/move :run-id run-id :input inp})
-         (swap! app-state assoc :puzzle-try-input ""))))
+     (dispatch-engine! {:type :roll/check :character-id character-id :kind kind :key key :advantage :none}))
 
    :studio/send-comms
    (fn [_]
-     (let [st   @app-state
-           body (:comms-input st)]
+     (let [st @app-state body (:comms-input st)]
        (when-not (str/blank? body)
-         (dispatch-engine! {:type :comms/send
-                            :channel-id (:selected-channel-id st)
-                            :from-seat-id "seat-warden"
-                            :from-name "WARDEN"
-                            :body body})
+         (dispatch-engine! {:type :comms/send :channel-id (:selected-channel-id st)
+                            :from-seat-id "seat-warden" :from-name "WARDEN" :body body})
          (swap! app-state assoc :comms-input ""))))
+
+   :studio/send-dock-comms
+   (fn [_]
+     (let [st @app-state body (:dock-input st)]
+       (when-not (str/blank? body)
+         (dispatch-engine! {:type :comms/send :channel-id (:selected-channel-id st)
+                            :from-seat-id "seat-warden" :from-name "WARDEN" :body body})
+         (swap! app-state assoc :dock-input ""))))
 
    :studio/create-channel
    (fn [_]
-     (let [nm (:new-channel-name @app-state)]
-       (dispatch-engine! {:type :comms/create-channel :name nm})))
+     (dispatch-engine! {:type :comms/create-channel :name (or (:new-channel-name @app-state) "BRIDGE-SEC")}))
 
-   :studio/fire-event-preset
+   :studio/pick-event-preset
+   (fn [{:keys [key headline subline severity]}]
+     (swap! app-state assoc :selected-event-key key :event-headline headline
+            :event-subline subline :event-severity severity))
+
+   :studio/clear-event-composer
+   (fn [_]
+     (swap! app-state assoc :event-headline "" :event-subline "" :event-body ""))
+
+   :studio/fire-event-composer
    (fn [_]
      (let [st @app-state]
-       (dispatch-engine! {:type :event/fire
-                          :template-key (:selected-event-key st)
+       (dispatch-engine! {:type :event/fire :template-key (or (:selected-event-key st) "hull-breach")
+                          :headline (:event-headline st) :subline (:event-subline st)
+                          :body (:event-body st) :mode (:event-mode st) :severity (:event-severity st)
                           :locale (:locale st)})))
 
    :studio/start-timer
    (fn [_]
-     (dispatch-engine! {:type :timer/start
-                        :label (:timer-label @app-state)
-                        :duration-ms 300000}))
-
-   :studio/set-env-field
-   (fn [{:keys [key value]}]
-     (dispatch-engine! {:type :env/set key (if (= :o2 key) (long value) value)}))
+     (dispatch-engine! {:type :timer/start :label (or (:timer-label @app-state) "O2 SCRUBBER") :duration-ms 300000}))
 
    :studio/add-note
    (fn [_]
      (let [st @app-state]
-       (dispatch-engine! {:type :note/add
-                          :name (:new-note-title st)
-                          :text (:new-note-body st)})
+       (dispatch-engine! {:type :note/add :name (:new-note-title st) :text (:new-note-body st)})
        (swap! app-state assoc :new-note-body "")))
 
    :studio/mark-save
@@ -358,14 +305,11 @@
 
    :studio/reset-demo
    (fn [_]
-     (swap! app-state assoc :room (engine/demo-room (pack/load-pack)) :status-msg "Demo room reset."))})
+     (swap! app-state assoc :room (engine/kestrel-drift-room (pack/load-pack)) :status-msg "Room reset."))})
 
 (defn emit! [raw]
   (when (map? raw)
     (cond
-      (= :view (:cmd raw))
-      (emit-view! raw)
-
       (= :ui/set (:cmd raw))
       (swap! app-state assoc (:key raw) (:value raw))
 
@@ -378,201 +322,1113 @@
       (when-let [h (get studio-cmd-handlers (:type raw))]
         (h raw)))))
 
-;; ---------- Path 2 Custom Display / Canvas Handlers ----------
+;; ---------- Screen-Space CRT Vector Primitives ----------
 
-(defn- render-skill-tree!
-  "Renders the Mothership 1e Skill Tree DAG using `imnodes` (Trained -> Expert -> Master)."
-  [{:keys [character skills locale theme height]} _ _]
-  (let [p         (theme/palette-for theme)
-        owned-ids (set (keep :pack-ref (:skills character)))
-        by-tier   {:trained (vec (filter #(= :trained (:tier %)) skills))
-                   :expert  (vec (filter #(= :expert (:tier %)) skills))
-                   :master  (vec (filter #(= :master (:tier %)) skills))}
-        idx-of    (into {} (map-indexed (fn [i s] [(:id s) (inc i)]) skills))]
-    (try
-      (when (begin-child-plain "skill-tree-canvas" 0.0 (double (or height 320.0)) false)
-        (nodes-begin)
-        (let [draw-col
-              (fn [tier col-x]
-                (let [tier-skills (get by-tier tier)]
-                  (loop [i 0]
-                    (when (< i (count tier-skills))
-                      (let [sd     (nth tier-skills i)
-                            nid    (get idx-of (:id sd))
-                            in-id  (+ 1000 nid)
-                            out-id (+ 2000 nid)
-                            owned? (contains? owned-ids (:id sd))
-                            prereqs (:prereqs sd)
-                            avail? (or (empty? prereqs) (boolean (some #(contains? owned-ids %) prereqs)))
-                            [r g b] (cond
-                                      owned? (:nominal p)
-                                      avail? (:accent p)
-                                      :else  (:offline p))]
-                        (node-title-color (double r) (double g) (double b))
-                        (node-begin (int nid) (pack/pack-text locale (:name sd))
-                                    (double col-x) (double (+ 12.0 (* i 96.0))))
-                        (when (seq prereqs) (node-input (int in-id) "prereq"))
-                        (when (not= :master tier) (node-output (int out-id) (str/upper-case (name tier))))
-                        (node-end)
-                        (node-title-color-pop))
-                      (recur (inc i))))))]
-          (draw-col :trained 20.0)
-          (draw-col :expert  280.0)
-          (draw-col :master  560.0))
-        ;; Prerequisite links
-        (loop [i 0 lid 5000]
-          (when (< i (count skills))
-            (let [sd      (nth skills i)
-                  to-id   (+ 1000 (get idx-of (:id sd)))
-                  prereqs (:prereqs sd)]
-              (let [lid' (reduce (fn [cur-lid pid]
-                                   (if-let [from-nid (get idx-of pid)]
-                                     (do (node-link (int cur-lid) (int (+ 2000 from-nid)) (int to-id))
-                                         (inc cur-lid))
-                                     cur-lid))
-                                 lid prereqs)]
-                (recur (inc i) lid')))))
-        (nodes-end))
-      (finally (end-child)))))
+(defn- fill-rect! [x1 y1 x2 y2 [r g b] a]
+  (let [h (max 1.0 (- (double y2) (double y1)))
+        ym (+ (double y1) (* 0.5 h))]
+    (add-line-screen (double x1) ym (double x2) ym
+                     (double r) (double g) (double b) (double a) h)))
+
+(defn- stroke-rect! [x1 y1 x2 y2 [r g b] a thick]
+  (add-rect-screen (double x1) (double y1) (double x2) (double y2)
+                   (double r) (double g) (double b) (double a) (double thick)))
+
+(defn- dashed-line! [x1 y1 x2 y2 [r g b] a thick dash gap]
+  (let [dx   (- (double x2) (double x1))
+        dy   (- (double y2) (double y1))
+        dist (cpp/std.sqrt (+ (* dx dx) (* dy dy)))]
+    (when (> dist 0.5)
+      (let [ux (/ dx dist) uy (/ dy dist) step (+ (double dash) (double gap))]
+        (loop [t 0.0]
+          (when (< t dist)
+            (let [t2 (min dist (+ t (double dash)))]
+              (add-line-screen (+ x1 (* ux t)) (+ y1 (* uy t))
+                               (+ x1 (* ux t2)) (+ y1 (* uy t2))
+                               (double r) (double g) (double b) (double a) (double thick)))
+            (recur (+ t step))))))))
+
+(defn- dashed-rect! [x1 y1 x2 y2 rgb a thick]
+  (dashed-line! x1 y1 x2 y1 rgb a thick 4.0 3.0)
+  (dashed-line! x2 y1 x2 y2 rgb a thick 4.0 3.0)
+  (dashed-line! x2 y2 x1 y2 rgb a thick 4.0 3.0)
+  (dashed-line! x1 y2 x1 y1 rgb a thick 4.0 3.0))
+
+(defn- draw-text-at! [x y [r g b] s]
+  (set-cursor-screen (double x) (double y))
+  (text-colored (double r) (double g) (double b) (str s)))
+
+(defn- draw-bold-at! [x y [r g b] s]
+  (set-cursor-screen (double x) (double y))
+  (push-font-bold)
+  (try (text-colored (double r) (double g) (double b) (str s))
+       (finally (pop-font))))
+
+(defn- draw-big-at! [x y [r g b] scale s]
+  (set-cursor-screen (double x) (double y))
+  (push-font-bold)
+  (try (text-scaled-wrapped (double r) (double g) (double b) (double scale) (str s))
+       (finally (pop-font))))
+
+(defn- draw-hazard-blocks! [x y w h [r g b] count-n]
+  (let [slot (/ (double w) (double count-n))
+        bw   (* 0.52 slot)]
+    (loop [i 0]
+      (when (< i count-n)
+        (let [bx (+ (double x) (* (double i) slot))]
+          (fill-rect! bx y (+ bx bw) (+ (double y) (double h)) [r g b] 1.0))
+        (recur (inc i))))))
+
+(defn- draw-safety-striped-box! [x y w h p label]
+  (fill-rect! x y (+ x w) (+ y h) (:safety p) 1.0)
+  (let [[sr sg sb] (:safety-alt p)]
+    (loop [sx (- x h)]
+      (when (< sx (+ x w))
+        (let [ax (max x sx)
+              ay (+ y (- h (max 0.0 (- ax sx))))
+              bx (min (+ x w) (+ sx h))
+              by (+ y (max 0.0 (- (+ sx h) (+ x w))))]
+          (when (> bx ax)
+            (add-line-screen ax ay bx by (double sr) (double sg) (double sb) 0.85 4.0)))
+        (recur (+ sx 11.0)))))
+  (stroke-rect! x y (+ x w) (+ y h) (:safety p) 0.95 1.0)
+  (draw-bold-at! (+ x (* 0.5 w) (- (* 4.2 (count label)))) (+ y (* 0.5 h) -7.0) (:void p) label))
+
+;; ---------- Custom Path 2 Widget Renderers ----------
+
+(defn- render-home-telemetry! [{:keys [theme w version]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 1440.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (fill-rect! (- ox 10.0) (- oy 8.0) (+ ox cw 10.0) (+ oy 26.0) (:chrome p) 1.0)
+    (add-line-screen (- ox 10.0) (+ oy 26.0) (+ ox cw 10.0) (+ oy 26.0)
+                     (nth (:border p) 0) (nth (:border p) 1) (nth (:border p) 2) 0.8 1.0)
+    (draw-text-at! (+ ox 28.0) (+ oy 2.0) (:accent p) "SYS  >")
+    (draw-bold-at! (+ ox 80.0) (+ oy 2.0) (:nominal p) "NOMINAL")
+    (draw-text-at! (+ ox 168.0) (+ oy 2.0) (:accent p) "RELAY  >")
+    (draw-bold-at! (+ ox 232.0) (+ oy 2.0) (:nominal p) "ONLINE")
+    (draw-text-at! (+ ox 310.0) (+ oy 2.0) (:accent p) "BUILD  >")
+    (draw-bold-at! (+ ox 374.0) (+ oy 2.0) (:ink p) (or version "0.9.0"))
+    (draw-text-at! (- (+ ox cw) 170.0) (+ oy 2.0) (:accent p) "TELEMETRY  >")
+    (draw-text-at! (- (+ ox cw) 72.0) (+ oy 2.0) (:muted p) "OFF")
+    (set-cursor-screen ox (+ oy 30.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-home-access-code! [{:keys [theme w h code]} _ _]
+  (let [p     (theme/palette-for theme)
+        cw    (double (or w 1440.0))
+        ch    (double (or h 740.0))
+        ox    (double (cursor-screen-x))
+        oy    (double (cursor-screen-y))
+        box-w 98.0
+        box-h 120.0
+        gap   10.0
+        tot-w (+ (* 6.0 box-w) (* 5.0 gap))
+        sx    (+ ox (* 0.5 (- cw tot-w)))
+        sy    (+ oy 135.0)
+        chars (vec (map str (or code "")))]
+    (draw-bold-at! (+ sx (* 0.5 tot-w) -86.0) (- sy 26.0) (:accent p) "ENTER ACCESS CODE")
+    (loop [i 0]
+      (when (< i 6)
+        (let [bx (+ sx (* i (+ box-w gap)))
+              by sy
+              bx2 (+ bx box-w)
+              by2 (+ by box-h)
+              ch-s (when (< i (count chars)) (nth chars i))]
+          (fill-rect! bx by bx2 by2 (:chrome p) 0.92)
+          (stroke-rect! bx by bx2 by2 (:border p) 0.95 1.2)
+          ;; Corner + crosshairs
+          (let [[mr mg mb] (:muted p)]
+            (doseq [[cx cy] [[bx by] [bx2 by] [bx by2] [bx2 by2]]]
+              (add-line-screen (- cx 4.0) cy (+ cx 4.0) cy (double mr) (double mg) (double mb) 0.9 1.0)
+              (add-line-screen cx (- cy 4.0) cx (+ cy 4.0) (double mr) (double mg) (double mb) 0.9 1.0)))
+          (if ch-s
+            (draw-big-at! (+ bx 32.0) (+ by 34.0) (:ink p) 2.2 ch-s)
+            (when (= i (count chars))
+              (fill-rect! (+ bx 28.0) (- by2 22.0) (- bx2 28.0) (- by2 19.0) (:accent p) 0.95))))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch))
+    (dummy 1.0 1.0)))
+
+(defn- render-hp-pips! [{:keys [current max theme w h]} _ _]
+  (let [p    (theme/palette-for theme)
+        cw   (double (or w 240.0))
+        ch   (double (or h 14.0))
+        n    (clojure.core/max 1 (long (or max 10)))
+        cur  (clojure.core/max 0 (min n (long (or current 0))))
+        gap  3.0
+        pw   (clojure.core/max 4.0 (/ (- cw (* gap (double (dec n)))) (double n)))
+        ox   (double (cursor-screen-x))
+        oy   (double (cursor-screen-y))]
+    (loop [i 0]
+      (when (< i n)
+        (let [x1 (+ ox (* (double i) (+ pw gap)))
+              x2 (+ x1 pw)
+              col (if (< i cur) (:nominal p) (:border p))
+              al  (if (< i cur) 0.96 0.35)]
+          (fill-rect! x1 oy x2 (+ oy ch) col al))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-fill-header! [{:keys [bg ink left right w h]} _ _]
+  (let [cw (double (or w 300.0))
+        ch (double (or h 30.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (fill-rect! ox oy (+ ox cw) (+ oy ch) (or bg [0.9 0.4 0.4]) 1.0)
+    (draw-bold-at! (+ ox 10.0) (+ oy 7.0) (or ink [0.05 0.08 0.1]) (or left ""))
+    (when right
+      (draw-text-at! (- (+ ox cw) (* 7.8 (count right)) 10.0) (+ oy 8.0) (or ink [0.05 0.08 0.1]) right))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-notice-banner! [{:keys [tone theme w h title body body2 btn-label]} _ _]
+  (let [p   (theme/palette-for theme)
+        cw  (double (or w 560.0))
+        ch  (double (or h 56.0))
+        col (if (= :danger tone) (:danger p) (:warning p))
+        ox  (double (cursor-screen-x))
+        oy  (double (cursor-screen-y))]
+    (fill-rect! ox oy (+ ox cw) (+ oy ch) col 0.10)
+    (stroke-rect! ox oy (+ ox cw) (+ oy ch) col 0.85 1.2)
+    (draw-bold-at! (+ ox 12.0) (+ oy 7.0) col (or title ""))
+    (draw-text-at! (+ ox 12.0) (+ oy 26.0) (:ink p) (or body ""))
+    (when body2
+      (draw-text-at! (+ ox 12.0) (+ oy 44.0) (:ink p) body2))
+    (when btn-label
+      (let [bx (- (+ ox cw) 114.0)
+            by (+ oy (* 0.5 (- ch 28.0)))]
+        (fill-rect! bx by (+ bx 102.0) (+ by 28.0) (:chrome p) 0.96)
+        (stroke-rect! bx by (+ bx 102.0) (+ by 28.0) (:border p) 0.9 1.0)
+        (draw-bold-at! (+ bx 14.0) (+ by 6.0) (:ink p) btn-label)))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-value-box! [{:keys [text w h center? theme]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 200.0))
+        ch (double (or h 34.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))
+        s  (str (or text ""))]
+    (fill-rect! ox oy (+ ox cw) (+ oy ch) (:chrome p) 0.95)
+    (stroke-rect! ox oy (+ ox cw) (+ oy ch) (:border p) 0.9 1.0)
+    (let [tx (if center? (+ ox (* 0.5 cw) (- (* 3.8 (count s)))) (+ ox 10.0))]
+      (draw-bold-at! tx (+ oy 9.0) (:ink p) s))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-split-value-box! [{:keys [left right w h theme]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 210.0))
+        ch (double (or h 34.0))
+        bw (* 0.45 cw)
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (fill-rect! ox oy (+ ox bw) (+ oy ch) (:chrome p) 0.95)
+    (dashed-rect! ox oy (+ ox bw) (+ oy ch) (:border p) 0.9 1.0)
+    (draw-bold-at! (+ ox (* 0.5 bw) -6.0) (+ oy 9.0) (:ink p) (str left))
+    (draw-text-at! (+ ox bw 8.0) (+ oy 9.0) (:muted p) "/")
+    (let [rx (+ ox cw (- bw))]
+      (fill-rect! rx oy (+ rx bw) (+ oy ch) (:chrome p) 0.95)
+      (dashed-rect! rx oy (+ rx bw) (+ oy ch) (:border p) 0.9 1.0)
+      (draw-bold-at! (+ rx (* 0.5 bw) -6.0) (+ oy 9.0) (:ink p) (str right)))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-stats-saves-grid! [{:keys [stats saves theme w h]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 400.0))
+        ch (double (or h 168.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))
+        gap 8.0
+        st-items [["STRENGTH" (:strength stats)] ["SPEED" (:speed stats)]
+                  ["INTELLECT" (:intellect stats)] ["COMBAT" (:combat stats)]]
+        sv-items [["SANITY" (:sanity saves)] ["FEAR" (:fear saves)] ["BODY" (:body saves)]]
+        sw (/ (- cw (* 3.0 gap)) 4.0)
+        vw (/ (- cw (* 2.0 gap)) 3.0)]
+    (loop [i 0]
+      (when (< i 4)
+        (let [[lbl val] (nth st-items i)
+              bx (+ ox (* i (+ sw gap)))
+              by oy]
+          (draw-text-at! bx by (:accent p) lbl)
+          (fill-rect! bx (+ by 18.0) (+ bx sw) (+ by 62.0) (:chrome p) 0.95)
+          (dashed-rect! bx (+ by 18.0) (+ bx sw) (+ by 62.0) (:border p) 0.9 1.0)
+          (draw-big-at! (+ bx (* 0.5 sw) -14.0) (+ by 28.0) (:ink p) 1.35 (str (or val 35))))
+        (recur (inc i))))
+    (loop [i 0]
+      (when (< i 3)
+        (let [[lbl val] (nth sv-items i)
+              bx (+ ox (* i (+ vw gap)))
+              by (+ oy 86.0)]
+          (draw-text-at! bx by (:accent p) lbl)
+          (fill-rect! bx (+ by 18.0) (+ bx vw) (+ by 62.0) (:chrome p) 0.95)
+          (dashed-rect! bx (+ by 18.0) (+ bx vw) (+ by 62.0) (:border p) 0.9 1.0)
+          (draw-big-at! (+ bx (* 0.5 vw) -14.0) (+ by 28.0) (:ink p) 1.35 (str (or val 30))))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch))
+    (dummy 1.0 1.0)))
+
+(defn- render-multiline-box! [{:keys [text placeholder? w h theme]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 460.0))
+        ch (double (or h 200.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (fill-rect! ox oy (+ ox cw) (+ oy ch) (:chrome p) 0.95)
+    (stroke-rect! ox oy (+ ox cw) (+ oy ch) (:border p) 0.9 1.0)
+    (draw-text-at! (+ ox 10.0) (+ oy 10.0) (if placeholder? (:muted p) (:ink p)) (or text ""))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-code-cells! [{:keys [code w h theme]} _ _]
+  (let [p     (theme/palette-for theme)
+        cw    (double (or w 436.0))
+        ch    (double (or h 72.0))
+        ox    (double (cursor-screen-x))
+        oy    (double (cursor-screen-y))
+        gap   8.0
+        bw    (/ (- cw (* 5.0 gap)) 6.0)
+        chars (vec (map str (or code "S6NI8Q")))]
+    (loop [i 0]
+      (when (< i 6)
+        (let [bx (+ ox (* i (+ bw gap)))
+              s  (if (< i (count chars)) (nth chars i) " ")]
+          (fill-rect! bx oy (+ bx bw) (+ oy ch) (:chrome p) 0.95)
+          (stroke-rect! bx oy (+ bx bw) (+ oy ch) (:border p) 0.9 1.0)
+          (draw-big-at! (+ bx (* 0.5 bw) -10.0) (+ oy 18.0) (:ink p) 1.8 s))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- qr-bit? [r c]
+  (let [in-finder? (fn [fr fc]
+                     (and (<= fr r (+ fr 6)) (<= fc c (+ fc 6))))
+        finder-on? (fn [fr fc]
+                     (let [dr (- r fr) dc (- c fc)]
+                       (or (= dr 0) (= dr 6) (= dc 0) (= dc 6)
+                           (and (<= 2 dr 4) (<= 2 dc 4)))))]
+    (cond
+      (in-finder? 0 0)   (finder-on? 0 0)
+      (in-finder? 0 18)  (finder-on? 0 18)
+      (in-finder? 18 0)  (finder-on? 18 0)
+      (and (<= r 7) (<= c 7))   false
+      (and (<= r 7) (>= c 17))  false
+      (and (>= r 17) (<= c 7))  false
+      ;; Alignment pattern at (16..20, 16..20)
+      (and (<= 16 r 20) (<= 16 c 20))
+      (let [dr (- r 16) dc (- c 16)]
+        (or (= dr 0) (= dr 4) (= dc 0) (= dc 4) (and (= dr 2) (= dc 2))))
+      ;; Timing patterns
+      (= r 6) (even? c)
+      (= c 6) (even? r)
+      ;; Deterministic data hash for S6NI8Q
+      :else   (pos? (bit-and (+ (* r 37) (* c 17) (* r c 7) 13) 2)))))
+
+(defn- render-invite-qr-overlay! [{:keys [code url theme w h]} _ _]
+  (let [p   (theme/palette-for theme)
+        vw  (double (or w 1440.0))
+        vh  (double (or h 900.0))
+        mw  548.0
+        mh  554.0
+        mx  (* 0.5 (- vw mw))
+        my  (* 0.5 (- vh mh))
+        qsz 240.0
+        qx  (+ mx (* 0.5 (- mw qsz)))
+        qy  (+ my 68.0)
+        pad 18.0
+        cell (/ (- qsz (* 2.0 pad)) 25.0)]
+    ;; Full-window dark scrim
+    (fill-rect! 0.0 0.0 vw vh (:void p) 0.72)
+    ;; Modal panel
+    (fill-rect! mx my (+ mx mw) (+ my mh) (:bg p) 0.99)
+    (stroke-rect! mx my (+ mx mw) (+ my mh) (:accent p) 0.9 1.5)
+    (draw-big-at! (+ mx 24.0) (+ my 20.0) (:ink p) 1.35 "INVITE")
+    ;; White QR plate
+    (fill-rect! qx qy (+ qx qsz) (+ qy qsz) [0.96 0.97 0.98] 1.0)
+    (loop [r 0]
+      (when (< r 25)
+        (loop [c 0]
+          (when (< c 25)
+            (when (qr-bit? r c)
+              (let [x1 (+ qx pad (* c cell))
+                    y1 (+ qy pad (* r cell))]
+                (fill-rect! x1 y1 (+ x1 cell) (+ y1 cell) (:void p) 1.0)))
+            (recur (inc c))))
+        (recur (inc r))))
+    ;; Caption
+    (draw-bold-at! (+ mx 145.0) (+ qy qsz 18.0) (:ink p)
+                   (str "Code " (or code "S6NI8Q") " · " (or url "127.0.0.1:8123/?code=S6NI8Q")))
+    ;; Local Network section
+    (stroke-rect! (+ mx 24.0) (+ qy qsz 56.0) (+ mx 64.0) (+ qy qsz 78.0) (:accent p) 0.9 1.2)
+    (fill-rect! (+ mx 28.0) (+ qy qsz 60.0) (+ mx 44.0) (+ qy qsz 74.0) (:accent p) 0.9)
+    (draw-bold-at! (+ mx 76.0) (+ qy qsz 60.0) (:ink p) "LOCAL NETWORK")
+    (set-cursor-screen (+ mx 24.0) (+ qy qsz 92.0))
+    (text-colored (nth (:muted p) 0) (nth (:muted p) 1) (nth (:muted p) 2)
+                  "This console is open on the server's own PC, so its address only works here.")
+    (set-cursor-screen (+ mx 24.0) (+ qy qsz 112.0))
+    (text-colored (nth (:muted p) 0) (nth (:muted p) 1) (nth (:muted p) 2)
+                  "Phones on the same Wi-Fi join with this PC's network address (IPv4 Address).")
+    ;; Footer buttons
+    (let [by (- (+ my mh) 54.0)]
+      (add-line-screen (+ mx 24.0) (- by 14.0) (- (+ mx mw) 24.0) (- by 14.0)
+                       (nth (:border p) 0) (nth (:border p) 1) (nth (:border p) 2) 0.8 1.0)
+      (fill-rect! (- (+ mx mw) 242.0) by (- (+ mx mw) 136.0) (+ by 34.0) (:chrome p) 1.0)
+      (stroke-rect! (- (+ mx mw) 242.0) by (- (+ mx mw) 136.0) (+ by 34.0) (:border p) 0.95 1.0)
+      (draw-bold-at! (- (+ mx mw) 226.0) (+ by 9.0) (:ink p) "COPY LINK")
+      (fill-rect! (- (+ mx mw) 124.0) by (- (+ mx mw) 24.0) (+ by 34.0) (:accent p) 0.95)
+      (stroke-rect! (- (+ mx mw) 124.0) by (- (+ mx mw) 24.0) (+ by 34.0) (:ink p) 0.95 1.5)
+      (draw-bold-at! (- (+ mx mw) 110.0) (+ by 9.0) (:void p) "CLOSE [Esc]"))))
+
+(defn- render-room-invite-scene! [{:keys [code url seats chars theme w h]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 940.0))
+        ch (double (or h 820.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))
+        cs (vec (map str (or code "S6NI8Q")))]
+    ;; 1. Dimmed ROOM background on the same draw list (zero child-window bleed!)
+    (draw-big-at! (+ ox 12.0) (+ oy 6.0) (:muted p) 1.25 "ROOM")
+    (draw-text-at! (+ ox 96.0) (+ oy 12.0) (:border p) "[8]   ONE-SHOT   SESSION 00")
+    (draw-bold-at! (+ ox 12.0) (+ oy 56.0) (:muted p) "INVITE")
+    (draw-text-at! (+ ox 260.0) (+ oy 56.0) (:border p) "PLAYERS JOIN WITH THIS CODE")
+    (add-line-screen (+ ox 12.0) (+ oy 78.0) (+ ox 460.0) (+ oy 78.0) 0.24 0.33 0.43 0.5 1.0)
+    (loop [i 0]
+      (when (< i 6)
+        (let [bx (+ ox 12.0 (* i 74.0))]
+          (stroke-rect! bx (+ oy 90.0) (+ bx 66.0) (+ oy 162.0) (:border p) 0.5 1.0)
+          (draw-big-at! (+ bx 22.0) (+ oy 108.0) (:muted p) 1.7 (if (< i (count cs)) (nth cs i) "")))
+        (recur (inc i))))
+    (stroke-rect! (+ ox 12.0) (+ oy 176.0) (+ ox 182.0) (+ oy 206.0) (:border p) 0.5 1.0)
+    (draw-text-at! (+ ox 44.0) (+ oy 184.0) (:muted p) "COPY LINK  [L]")
+    (stroke-rect! (+ ox 12.0) (+ oy 214.0) (+ ox 182.0) (+ oy 244.0) (:border p) 0.5 1.0)
+    (draw-text-at! (+ ox 66.0) (+ oy 222.0) (:muted p) "QR  [Q]")
+    (draw-text-at! (+ ox 20.0) (+ oy 260.0) (:border p) "REGENERATE CODE")
+    ;; Seats column
+    (draw-bold-at! (+ ox 12.0) (+ oy 332.0) (:muted p) "SEATS")
+    (add-line-screen (+ ox 12.0) (+ oy 354.0) (+ ox 460.0) (+ oy 354.0) 0.24 0.33 0.43 0.5 1.0)
+    (loop [i 0]
+      (when (< i 7)
+        (let [ry (+ oy 374.0 (* i 44.0))
+              st-seat (when (< i (count seats)) (nth seats i))
+              ch-m    (when st-seat (get chars (:character-id st-seat)))]
+          (draw-text-at! (+ ox 16.0) ry (:border p) (str (inc i)))
+          (draw-bold-at! (+ ox 50.0) ry (:muted p) (if st-seat (:display-name st-seat) "OPEN SEAT"))
+          (draw-text-at! (+ ox 200.0) ry (:border p) (if ch-m (:name ch-m) "SHARE THE CODE")))
+        (recur (inc i))))
+    ;; Right side SESSION & DEFAULT ROLL VISIBILITY
+    (draw-bold-at! (+ ox 500.0) (+ oy 56.0) (:muted p) "SESSION")
+    (add-line-screen (+ ox 500.0) (+ oy 78.0) (- (+ ox cw) 16.0) (+ oy 78.0) 0.24 0.33 0.43 0.5 1.0)
+    (draw-text-at! (+ ox 500.0) (+ oy 610.0) (:muted p) "DEFAULT ROLL VISIBILITY")
+    (draw-text-at! (+ ox 500.0) (+ oy 634.0) (:border p) "For player rolls. Yours choose on each roll.")
+    (stroke-rect! (+ ox 660.0) (+ oy 610.0) (+ ox 740.0) (+ oy 642.0) (:border p) 0.5 1.0)
+    (draw-text-at! (+ ox 682.0) (+ oy 618.0) (:muted p) "OPEN")
+    (stroke-rect! (+ ox 742.0) (+ oy 610.0) (+ ox 860.0) (+ oy 642.0) (:border p) 0.5 1.0)
+    (draw-text-at! (+ ox 754.0) (+ oy 618.0) (:border p) "WARDEN ONLY")
+    ;; 2. Full-stage dark scrim + centered INVITE modal cleanly on top
+    (fill-rect! ox oy (+ ox cw) (+ oy ch) (:void p) 0.68)
+    (let [mw   548.0
+          mh   554.0
+          mx   (+ ox (* 0.5 (- cw mw)))
+          my   (+ oy (* 0.5 (- ch mh)))
+          qsz  240.0
+          qx   (+ mx (* 0.5 (- mw qsz)))
+          qy   (+ my 68.0)
+          pad  18.0
+          cell (/ (- qsz (* 2.0 pad)) 25.0)]
+      (fill-rect! mx my (+ mx mw) (+ my mh) (:bg p) 1.0)
+      (stroke-rect! mx my (+ mx mw) (+ my mh) (:accent p) 0.9 1.5)
+      (draw-big-at! (+ mx 24.0) (+ my 20.0) (:ink p) 1.35 "INVITE")
+      (fill-rect! qx qy (+ qx qsz) (+ qy qsz) [0.96 0.97 0.98] 1.0)
+      (loop [r 0]
+        (when (< r 25)
+          (loop [c 0]
+            (when (< c 25)
+              (when (qr-bit? r c)
+                (let [x1 (+ qx pad (* c cell))
+                      y1 (+ qy pad (* r cell))]
+                  (fill-rect! x1 y1 (+ x1 cell) (+ y1 cell) (:void p) 1.0)))
+              (recur (inc c))))
+          (recur (inc r))))
+      (draw-bold-at! (+ mx 145.0) (+ qy qsz 18.0) (:ink p)
+                     (str "Code " (or code "S6NI8Q") " · " (or url "127.0.0.1:8123/?code=S6NI8Q")))
+      (stroke-rect! (+ mx 24.0) (+ qy qsz 56.0) (+ mx 64.0) (+ qy qsz 78.0) (:accent p) 0.9 1.2)
+      (fill-rect! (+ mx 28.0) (+ qy qsz 60.0) (+ mx 44.0) (+ qy qsz 74.0) (:accent p) 0.9)
+      (draw-bold-at! (+ mx 76.0) (+ qy qsz 60.0) (:ink p) "LOCAL NETWORK")
+      (draw-text-at! (+ mx 24.0) (+ qy qsz 92.0) (:muted p)
+                     "This console is open on the server's own PC, so its address only works here.")
+      (draw-text-at! (+ mx 24.0) (+ qy qsz 112.0) (:muted p)
+                     "Phones on the same Wi-Fi join with this PC's network address (IPv4 Address).")
+      (let [by (- (+ my mh) 54.0)]
+        (add-line-screen (+ mx 24.0) (- by 14.0) (- (+ mx mw) 24.0) (- by 14.0)
+                         (nth (:border p) 0) (nth (:border p) 1) (nth (:border p) 2) 0.8 1.0)
+        (fill-rect! (- (+ mx mw) 242.0) by (- (+ mx mw) 136.0) (+ by 34.0) (:chrome p) 1.0)
+        (stroke-rect! (- (+ mx mw) 242.0) by (- (+ mx mw) 136.0) (+ by 34.0) (:border p) 0.95 1.0)
+        (draw-bold-at! (- (+ mx mw) 226.0) (+ by 9.0) (:ink p) "COPY LINK")
+        (fill-rect! (- (+ mx mw) 124.0) by (- (+ mx mw) 24.0) (+ by 34.0) (:accent p) 0.95)
+        (stroke-rect! (- (+ mx mw) 124.0) by (- (+ mx mw) 24.0) (+ by 34.0) (:ink p) 0.95 1.5)
+        (draw-bold-at! (- (+ mx mw) 110.0) (+ by 9.0) (:void p) "CLOSE [Esc]")))
+    (set-cursor-screen ox (+ oy ch))
+    (dummy 1.0 1.0)))
+
+(defn- render-wizard-steps! [{:keys [step theme w h]} _ _]
+  (let [p     (theme/palette-for theme)
+        cw    (double (or w 1440.0))
+        ch    (double (or h 46.0))
+        ox    (double (cursor-screen-x))
+        oy    (double (cursor-screen-y))
+        steps [[1 "STATS"] [2 "SAVES"] [3 "CLASS"] [4 "HEALTH"] [5 "SKILLS"]
+               [6 "KIT"] [7 "CREDITS"] [8 "IDENTITY"] [9 "REVIEW"]]
+        sw    (/ cw 9.0)]
+    (loop [i 0]
+      (when (< i 9)
+        (let [[n lbl] (nth steps i)
+              bx (+ ox (* i sw))
+              act? (= n step)
+              done? (< n step)]
+          (fill-rect! bx oy (+ bx sw) (+ oy ch) (if act? (:ink p) (:chrome p)) 1.0)
+          (stroke-rect! bx oy (+ bx sw) (+ oy ch) (:border p) 0.9 1.0)
+          (draw-bold-at! (+ bx 10.0) (+ oy 6.0) (if act? (:void p) (:ink p))
+                         (str (if done? "v " "") n))
+          (draw-text-at! (+ bx 10.0) (+ oy 24.0) (cond act? (:void p) done? (:nominal p) :else (:muted p)) lbl))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch 6.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-skill-tree-vector! [{:keys [mode skills class-ids picked-ids hover-id theme w h]} _ _]
+  (let [p       (theme/palette-for theme)
+        cw      (double (or w 1040.0))
+        ch      (double (or h 680.0))
+        ox      (double (cursor-screen-x))
+        oy      (double (cursor-screen-y))
+        phone?  (= :phone mode)
+        by-tier {:trained (vec (filter #(= :trained (:tier %)) skills))
+                 :expert  (vec (filter #(= :expert (:tier %)) skills))
+                 :master  (vec (filter #(= :master (:tier %)) skills))}
+        t-list  (if phone? (vec (take 13 (:trained by-tier))) (vec (drop 2 (:trained by-tier))))
+        e-list  (if phone? (vec (take 12 (:expert by-tier))) (vec (drop 1 (:expert by-tier))))
+        m-list  (if phone? [] (:master by-tier))
+        ;; Layout geometry
+        bw      (if phone? 162.0 296.0)
+        bh      (if phone? 44.0 34.0)
+        gap-y   (if phone? 8.0 8.0)
+        col-xs  (if phone? [ox (+ ox 206.0)] [(+ ox 16.0) (+ ox 362.0) (+ ox 708.0)])
+        pos-map
+        (let [add-col (fn [acc lst cx start-y]
+                        (reduce-kv (fn [m i sd]
+                                     (assoc m (:id sd)
+                                            {:x cx :y (+ start-y (* (double i) (+ bh gap-y)))
+                                             :w bw :h bh :sd sd}))
+                                   acc lst))]
+          (-> {}
+              (add-col t-list (nth col-xs 0) (+ oy 8.0))
+              (add-col e-list (nth col-xs 1) (+ oy (if phone? 48.0 8.0)))
+              (cond-> (not phone?)
+                (add-col m-list (nth col-xs 2) (+ oy 8.0)))))
+        hover-sd (first (filter #(= hover-id (:id %)) skills))
+        hot-in   (set (:prereqs hover-sd))
+        hot-out  (set (keep #(when (some (fn [pr] (= hover-id pr)) (:prereqs %)) (:id %)) skills))
+        hot-ids  (conj (into hot-in hot-out) hover-id)]
+    ;; Background plate
+    (fill-rect! ox oy (+ ox cw) (+ oy ch) (:bg p) 1.0)
+    ;; Draw prerequisite edges first
+    (doseq [[sid {:keys [x y h sd]}] pos-map]
+      (doseq [pid (:prereqs sd)]
+        (when-let [src (get pos-map pid)]
+          (let [x1 (+ (:x src) (:w src))
+                y1 (+ (:y src) (* 0.5 (:h src)))
+                x2 x
+                y2 (+ y (* 0.5 h))
+                hot? (or (and (= sid hover-id) (contains? hot-in pid))
+                         (and (= pid hover-id) (contains? hot-out sid))
+                         (and (contains? picked-ids sid) (contains? class-ids pid)))]
+            (if hot?
+              (if (and (contains? picked-ids sid) (contains? class-ids pid))
+                (add-line-screen x1 y1 x2 y2 (nth (:accent p) 0) (nth (:accent p) 1) (nth (:accent p) 2) 0.95 2.0)
+                (dashed-line! x1 y1 x2 y2 (:accent p) 0.95 1.8 5.0 4.0))
+              (add-line-screen x1 y1 x2 y2 (nth (:border p) 0) (nth (:border p) 1) (nth (:border p) 2) 0.65 1.0))))))
+    ;; Draw skill nodes
+    (doseq [[sid {:keys [x y w h sd]}] pos-map]
+      (when (<= (+ y h) (+ oy ch 10.0))
+        (let [cls? (contains? class-ids sid)
+              pkd? (contains? picked-ids sid)
+              hot? (contains? hot-ids sid)
+              nm   (str/upper-case (pack/pack-text :en (:name sd)))
+              bg   (cond (or cls? pkd?) (:selected-bg p)
+                         hot?           (:card p)
+                         :else          (:chrome p))]
+          (fill-rect! x y (+ x w) (+ y h) bg 0.96)
+          (cond
+            (or cls? pkd?) (stroke-rect! x y (+ x w) (+ y h) (:accent p) 0.95 1.5)
+            hot?           (dashed-rect! x y (+ x w) (+ y h) (:accent p) 0.90 1.2)
+            :else          (dashed-rect! x y (+ x w) (+ y h) (:border p) 0.75 1.0))
+          (if (and phone? (= "military-training" sid))
+            (do
+              (draw-bold-at! (+ x 8.0) (+ y 5.0) (:ink p) "[L] MILITARY")
+              (draw-bold-at! (+ x 28.0) (+ y 22.0) (:ink p) "TRAINING"))
+            (draw-bold-at! (+ x 10.0) (+ y 10.0) (if (or cls? pkd?) (:ink p) (:muted p))
+                           (str (cond cls? "[L] " pkd? "v " :else "")
+                                (if (> (count nm) (if phone? 15 24)) (subs nm 0 (if phone? 15 24)) nm))))
+          (when cls?
+            (draw-text-at! (- (+ x w) 44.0) (+ y 14.0) (:accent p) "CLASS"))
+          (when pkd?
+            (draw-text-at! (- (+ x w) 52.0) (+ y 14.0) (:accent p) "PICKED")))))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- draw-hatch! [x1 y1 x2 y2 rgb a step]
+  (let [[r g b] rgb
+        h (- y2 y1)]
+    (loop [sx (- x1 h)]
+      (when (< sx x2)
+        (let [ax (max x1 sx)
+              ay (+ y1 (max 0.0 (- (- sx x1))))
+              bx (min x2 (+ sx h))
+              by (+ y1 (min h (- x2 sx)))]
+          (when (and (> bx ax) (< sx x2))
+            ;; Diagonal / hatch inside rect
+            (let [p1x (max x1 sx)
+                  p1y (- y2 (max 0.0 (- p1x sx)))
+                  p2x (min x2 (+ sx h))
+                  p2y (- y2 (min h (- p2x sx)))]
+              (add-line-screen p1x p1y p2x p2y (double r) (double g) (double b) (double a) 1.0))))
+        (recur (+ sx (double step)))))))
 
 (defn- render-deckplan!
-  "Renders a crisp CRT tactical deckplan using screen-space `ImDrawList` primitives:
-   grid plate, revealed/fogged zone polygons, doors, color-coded tokens, and range ruler."
-  [{gmap :map :keys [zones tokens fow? ruler-a ruler-b theme w h]} _ _]
+  [{gmap :map :keys [zones tokens fow? mini? self-id viewport toolbar? legend? theme w h]} _ _]
   (let [p  (theme/palette-for theme)
-        cw (max 240.0 (double (or w 640.0)))
-        ch (max 200.0 (double (or h 420.0)))
+        cw (max 140.0 (double (or w 620.0)))
+        ch (max 110.0 (double (or h 680.0)))
         ox (double (cursor-screen-x))
         oy (double (cursor-screen-y))]
     (if-not gmap
-      (text-colored (double (nth (:muted p) 0)) (double (nth (:muted p) 1)) (double (nth (:muted p) 2))
-                    "No deckplan loaded.")
-      (let [mw     (max 1.0 (double (:width gmap)))
-            mh     (max 1.0 (double (:height gmap)))
-            scale  (min (/ (- cw 24.0) mw) (/ (- ch 32.0) mh))
-            pad-x  (+ ox 12.0)
-            pad-y  (+ oy 22.0)
-            sx     (fn [x] (+ pad-x (* scale (double x))))
-            sy     (fn [y] (+ pad-y (* scale (double y))))
-            [gr gg gb] (:grid p)
-            [ar ag ab] (:accent p)
-            [mr mg mb] (:muted p)]
-        ;; Title header
-        (text-colored (double ar) (double ag) (double ab)
-                      (str (if (str/blank? (:name gmap)) "[REDACTED DECKPLAN]" (:name gmap))
-                           (if fow? "  [FOG OF WAR]" "  [WARDEN VIEW]")))
-        ;; Outer tactical frame
-        (add-rect-screen pad-x pad-y (+ pad-x (* scale mw)) (+ pad-y (* scale mh))
-                         (double gr) (double gg) (double gb) 0.9 1.5)
-        ;; Grid lines (every 2 cells)
-        (let [step-px (* 2.0 (double (or (:px-per-cell gmap) 32.0)))]
-          (loop [gx step-px]
-            (when (< gx mw)
-              (add-line-screen (sx gx) (sy 0.0) (sx gx) (sy mh)
-                               (double gr) (double gg) (double gb) 0.25 1.0)
-              (recur (+ gx step-px))))
-          (loop [gy step-px]
-            (when (< gy mh)
-              (add-line-screen (sx 0.0) (sy gy) (sx mw) (sy gy)
-                               (double gr) (double gg) (double gb) 0.25 1.0)
-              (recur (+ gy step-px)))))
-        ;; Zone polygons
-        (loop [rem zones]
-          (when (seq rem)
-            (let [z    (first rem)
-                  poly (:polygon z)
-                  n    (count poly)
-                  rev? (boolean (:revealed? z))
-                  [zr zg zb] (if rev? (:accent p) (:muted p))
-                  alpha (if rev? 0.95 0.40)
-                  thick (if rev? 2.2 1.2)]
-              (when (>= n 3)
-                (loop [i 0]
-                  (when (< i n)
-                    (let [a (nth poly i)
-                          b (nth poly (mod (inc i) n))]
-                      (add-line-screen (sx (:x a)) (sy (:y a)) (sx (:x b)) (sy (:y b))
-                                       (double zr) (double zg) (double zb) (double alpha) (double thick)))
-                    (recur (inc i))))
-                ;; Zone centroid label
-                (let [cx (/ (reduce + 0.0 (map #(double (:x %)) poly)) (double n))
-                      cy (/ (reduce + 0.0 (map #(double (:y %)) poly)) (double n))]
-                  (set-cursor-screen (- (sx cx) 28.0) (- (sy cy) 7.0))
-                  (text-colored (double zr) (double zg) (double zb)
-                                (if rev? (:name z) (str "(" (:name z) ")"))))))
-            (recur (rest rem))))
-        ;; Tokens & Doors
-        (loop [rem tokens]
-          (when (seq rem)
-            (let [tk (first rem)
-                  tx (sx (:x tk))
-                  ty (sy (:y tk))
-                  k  (:kind tk)
-                  door-st (get-in tk [:door :state])
-                  [tr tg tb] (cond
-                               (:door tk)
-                               (cond (= :open door-st)   (:nominal p)
-                                     (= :locked door-st) (:danger p)
-                                     :else               (:warning p))
-                               (= :crew k)    (:tok-crew p)
-                               (= :npc k)     (:tok-npc p)
-                               (= :monster k) (:tok-monster p)
-                               :else          (:tok-prop p))
-                  rad (if (= :crew k) 6.5 (if (:door tk) 5.0 5.0))
-                  lbl (cond
-                        (:door tk) (cond (= :open door-st)   "OPEN"
-                                         (= :locked door-st) "LOCK"
-                                         :else               "DOOR")
-                        :else      (:label tk))]
-              (add-circle-filled-screen tx ty (double rad) (double tr) (double tg) (double tb)
-                                        (if (:hidden? tk) 0.35 0.95))
-              (set-cursor-screen (+ tx 8.0) (- ty 6.0))
-              (text-colored (double tr) (double tg) (double tb) lbl))
-            (recur (rest rem))))
-        ;; Range Ruler overlay
-        (when (and ruler-a ruler-b)
-          (let [[wr wg wb] (:warning p)]
-            (add-line-screen (sx (:x ruler-a)) (sy (:y ruler-a))
-                             (sx (:x ruler-b)) (sy (:y ruler-b))
-                             (double wr) (double wg) (double wb) 0.95 2.0)))
-        ;; Advance layout cursor cleanly below canvas
-        (set-cursor-screen ox (+ oy ch))
+      (draw-text-at! ox oy (:muted p) "No deckplan loaded.")
+      (let [tb-h  (if toolbar? 36.0 0.0)
+            lg-h  (if legend? 28.0 0.0)
+            px1   ox
+            py1   (+ oy tb-h)
+            pw    cw
+            ph    (max 80.0 (- ch tb-h lg-h))
+            px2   (+ px1 pw)
+            py2   (+ py1 ph)
+            vx    (double (or (:x viewport) 0.0))
+            vy    (double (or (:y viewport) 0.0))
+            vw    (double (or (:w viewport) (:width gmap) 1408.0))
+            vh    (double (or (:h viewport) (:height gmap) 736.0))
+            scale (min (/ pw vw) (/ ph vh))
+            sx    (fn [x] (+ px1 (* scale (- (double x) vx))))
+            sy    (fn [y] (+ py1 (* scale (- (double y) vy))))
+            in-vp? (fn [x y] (and (<= px1 x px2) (<= py1 y py2)))]
+        ;; Toolbar strip
+        (when toolbar?
+          (fill-rect! ox oy (+ ox cw) (+ oy tb-h -2.0) (:chrome p) 1.0)
+          (stroke-rect! ox oy (+ ox cw) (+ oy tb-h -2.0) (:border p) 0.85 1.0)
+          (draw-bold-at! (+ ox 12.0) (+ oy 9.0) (:ink p) "[-]  1x  [+]  [+]  |  [RULER]  [ZONES]  [GRID]")
+          (when (> cw 460.0)
+            (draw-text-at! (- (+ ox cw) 148.0) (+ oy 9.0) (:accent p) "1 CELL · 32 PX · 1 M")))
+        ;; Void / Grid background plate
+        (fill-rect! px1 py1 px2 py2 (if fow? (:void p) (:plate p)) 1.0)
+        (let [step-w (double (or (:px-per-cell gmap) 32.0))
+              [gr gg gb] (:grid p)]
+          (loop [gx (* (cpp/std.floor (/ vx step-w)) step-w)]
+            (when (< gx (+ vx vw))
+              (let [x (sx gx)]
+                (when (and (>= x px1) (<= x px2))
+                  (add-line-screen x py1 x py2 (double gr) (double gg) (double gb) (if fow? 0.28 0.22) 1.0)))
+              (recur (+ gx step-w))))
+          (loop [gy (* (cpp/std.floor (/ vy step-w)) step-w)]
+            (when (< gy (+ vy vh))
+              (let [y (sy gy)]
+                (when (and (>= y py1) (<= y py2))
+                  (add-line-screen px1 y px2 y (double gr) (double gg) (double gb) (if fow? 0.28 0.22) 1.0)))
+              (recur (+ gy step-w)))))
+        ;; Zone fills, interior furniture hints, diagonal fog hatch, and crisp steel walls
+        (doseq [z zones]
+          (let [poly (:polygon z)]
+            (when (>= (count poly) 4)
+              (let [xs  (map #(double (:x %)) poly)
+                    ys  (map #(double (:y %)) poly)
+                    zx1 (max px1 (sx (apply min xs)))
+                    zy1 (max py1 (sy (apply min ys)))
+                    zx2 (min px2 (sx (apply max xs)))
+                    zy2 (min py2 (sy (apply max ys)))
+                    rev? (boolean (:revealed? z))]
+                (when (and (> zx2 (+ zx1 4.0)) (> zy2 (+ zy1 4.0)))
+                  (if rev?
+                    (do
+                      (fill-rect! zx1 zy1 zx2 zy2 (:accent p) 0.12)
+                      ;; Architectural furniture details for Karpov rooms
+                      (when (and (not mini?) (= "DORMITORY" (:name z)))
+                        (doseq [bx [112.0 184.0 256.0 328.0]]
+                          (let [fx1 (max px1 (sx bx)) fy1 (max py1 (sy 84.0))
+                                fx2 (min px2 (sx (+ bx 52.0))) fy2 (min py2 (sy 160.0))]
+                            (when (> fx2 fx1)
+                              (fill-rect! fx1 fy1 fx2 fy2 (:accent p) 0.14)
+                              (stroke-rect! fx1 fy1 fx2 fy2 (:accent p) 0.45 1.0)))))
+                      (when (and (not mini?) (= "MESS HALL" (:name z)))
+                        (let [tx1 (max px1 (sx 470.0)) ty1 (max py1 (sy 150.0))
+                              tx2 (min px2 (sx 560.0)) ty2 (min py2 (sy 245.0))]
+                          (when (and (> tx2 tx1) (> ty2 ty1))
+                            (fill-rect! tx1 ty1 tx2 ty2 (:accent p) 0.14)
+                            (stroke-rect! tx1 ty1 tx2 ty2 (:accent p) 0.45 1.0))))
+                      (when (and (not mini?) (= "FOREMAN'S OFFICE" (:name z)))
+                        (let [dx1 (max px1 (sx 740.0)) dy1 (max py1 (sy 150.0))
+                              dx2 (min px2 (sx 856.0)) dy2 (min py2 (sy 218.0))]
+                          (when (and (> dx2 dx1) (> dy2 dy1))
+                            (fill-rect! dx1 dy1 dx2 dy2 (:accent p) 0.16)
+                            (stroke-rect! dx1 dy1 dx2 dy2 (:accent p) 0.55 1.0))))
+                      (stroke-rect! zx1 zy1 zx2 zy2 (:accent p) 0.95 (if mini? 1.2 2.8)))
+                    (do
+                      (fill-rect! zx1 zy1 zx2 zy2 (:void p) 0.42)
+                      (when-not mini? (draw-hatch! zx1 zy1 zx2 zy2 (:muted p) 0.25 10.0))
+                      (when (and (not mini?) (= "ORE PROCESSING" (:name z)))
+                        (let [mx1 (max px1 (sx 140.0)) my1 (max py1 (sy 440.0))
+                              mx2 (min px2 (sx 620.0)) my2 (min py2 (sy 515.0))]
+                          (when (> mx2 mx1)
+                            (fill-rect! mx1 my1 mx2 my2 (:accent p) 0.10)
+                            (stroke-rect! mx1 my1 mx2 my2 (:accent p) 0.35 1.0))))
+                      (stroke-rect! zx1 zy1 zx2 zy2 (:muted p) 0.65 (if mini? 1.0 2.0))))
+                  ;; Zone label top-left
+                  (when (and (not mini?) (not fow?) (> (- zx2 zx1) 60.0))
+                    (draw-bold-at! (+ zx1 8.0) (+ zy1 6.0) (:ink p) (:name z))
+                    (draw-text-at! (+ zx1 8.0) (+ zy1 22.0) (:accent p) (if rev? "REVEALED" "HIDDEN"))))))))
+        ;; Boxed tokens & doors
+        (doseq [tk tokens]
+          (let [tx (sx (:x tk))
+                ty (sy (:y tk))]
+            (when (and (in-vp? tx ty) (or (not (:hidden? tk)) (not fow?)))
+              (let [k       (:kind tk)
+                    door?   (some? (:door tk))
+                    self?   (= self-id (:id tk))
+                    col     (cond (= :crew k)    (:tok-crew p)
+                                  (= :monster k) (:tok-monster p)
+                                  :else          (:tok-prop p))
+                    sz      (if mini? 4.0 (if self? 18.0 14.0))
+                    lbl     (if door?
+                              (str (:label tk) " · " (str/upper-case (name (get-in tk [:door :state] :closed))))
+                              (:label tk))]
+                (if mini?
+                  (fill-rect! (- tx sz) (- ty sz) (+ tx sz) (+ ty sz) col 0.95)
+                  (do
+                    (fill-rect! (- tx sz) (- ty sz) (+ tx sz) (+ ty sz) (:chrome p) 0.96)
+                    (stroke-rect! (- tx sz) (- ty sz) (+ tx sz) (+ ty sz) col 0.98 (if self? 2.2 1.6))
+                    (when self?
+                      (stroke-rect! (- tx (- sz 4.0)) (- ty (- sz 4.0)) (+ tx (- sz 4.0)) (+ ty (- sz 4.0)) col 0.9 1.2))
+                    (add-circle-filled-screen tx ty (if door? 3.0 4.5)
+                                              (nth col 0) (nth col 1) (nth col 2) 0.95)
+                    ;; Dark label pill below token
+                    (let [lw (* 7.2 (count lbl))
+                          lx (max (+ px1 4.0) (min (- px2 lw 8.0) (- tx (* 0.5 lw))))
+                          ly (+ ty sz 4.0)]
+                      (when (< (+ ly 18.0) py2)
+                        (fill-rect! (- lx 4.0) ly (+ lx lw 4.0) (+ ly 18.0) (:chrome p) 0.92)
+                        (draw-bold-at! lx (+ ly 2.0) (if (= :crew k) (:tok-crew p) (:ink p)) lbl)))))))))
+        ;; Frame border & bottom legend bar
+        (stroke-rect! px1 py1 px2 py2 (:border p) 0.9 1.2)
+        (when legend?
+          (let [ly (+ py2 2.0)]
+            (fill-rect! ox ly (+ ox cw) (+ ly lg-h -2.0) (:chrome p) 1.0)
+            (stroke-rect! ox ly (+ ox cw) (+ ly lg-h -2.0) (:border p) 0.85 1.0)
+            (draw-bold-at! (+ ox 12.0) (+ ly 6.0) (:tok-crew p) "[o] CREW")
+            (draw-text-at! (+ ox 84.0) (+ ly 6.0) (:tok-npc p) "<> NPC")
+            (draw-text-at! (+ ox 144.0) (+ ly 6.0) (:tok-monster p) "/\\ MONSTER")
+            (draw-text-at! (+ ox 232.0) (+ ly 6.0) (:ink p) "[] PROP")
+            (draw-text-at! (+ ox 302.0) (+ ly 6.0) (:accent p) "[] REVEALED")
+            (draw-text-at! (+ ox 394.0) (+ ly 6.0) (:muted p) "[] HIDDEN")))
+        (set-cursor-screen ox (+ oy ch 2.0))
         (dummy 1.0 1.0)))))
+
+(defn- render-event-preview! [{:keys [headline subline body severity theme w h]} _ _]
+  (let [p   (theme/palette-for theme)
+        cw  (double (or w 214.0))
+        ch  (double (or h 424.0))
+        ox  (double (cursor-screen-x))
+        oy  (double (cursor-screen-y))
+        col (if (= :danger severity) (:danger-fill p) (:warning p))]
+    (fill-rect! ox oy (+ ox cw) (+ oy ch) (:chrome p) 1.0)
+    (stroke-rect! ox oy (+ ox cw) (+ oy ch) (:border p) 0.9 1.2)
+    (draw-hazard-blocks! (+ ox 1.0) (+ oy 1.0) (- cw 2.0) 14.0 col 4)
+    (draw-hazard-blocks! (+ ox 1.0) (- (+ oy ch) 15.0) (- cw 2.0) 14.0 col 4)
+    ;; Mini danger badge
+    (fill-rect! (+ ox 14.0) (+ oy 164.0) (+ ox 84.0) (+ oy 182.0) col 1.0)
+    (draw-bold-at! (+ ox 20.0) (+ oy 166.0) (:void p) (str/upper-case (name (or severity :danger))))
+    ;; Mini headline & subline
+    (draw-big-at! (+ ox 14.0) (+ oy 192.0) (:ink p) 1.25 (str/upper-case (or headline "HULL BREACH")))
+    (draw-bold-at! (+ ox 14.0) (+ oy 224.0) col (str/upper-case (or subline "SEAL THE AFFECTED SECTION")))
+    (when-not (str/blank? (or body ""))
+      (draw-text-at! (+ ox 14.0) (+ oy 246.0) (:muted p) body))
+    ;; Mini UNDERSTOOD button
+    (let [by (- (+ oy ch) 60.0)]
+      (stroke-rect! (+ ox 14.0) by (- (+ ox cw) 14.0) (+ by 28.0) (:border p) 0.9 1.0)
+      (draw-bold-at! (+ ox 66.0) (+ by 7.0) (:ink p) "v UNDERSTOOD"))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+;; ---------- Phone Terminal Custom Widgets (390x844) ----------
+
+(defn- render-phone-header! [{:keys [name code clock theme w h]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 374.0))
+        ch (double (or h 48.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (fill-rect! (- ox 8.0) (- oy 8.0) (+ ox cw 8.0) (+ oy ch) (:chrome p) 1.0)
+    (draw-bold-at! (+ ox 4.0) (+ oy 2.0) (:ink p) (or name "DESHAWN OKAFOR"))
+    (draw-text-at! (+ ox 4.0) (+ oy 24.0) (:accent p) (str (or code "S6NI8Q") " · " (or clock "00:00:02") " · "))
+    (draw-text-at! (+ ox 148.0) (+ oy 24.0) (:nominal p) "UPLINK")
+    ;; Diagonal-striped violet SAFETY button + gear box
+    (draw-safety-striped-box! (- (+ ox cw) 136.0) (+ oy 0.0) 92.0 38.0 p "SAFETY")
+    (fill-rect! (- (+ ox cw) 38.0) (+ oy 0.0) (+ ox cw) (+ oy 38.0) (:bg p) 1.0)
+    (stroke-rect! (- (+ ox cw) 38.0) (+ oy 0.0) (+ ox cw) (+ oy 38.0) (:border p) 0.9 1.0)
+    (draw-bold-at! (- (+ ox cw) 25.0) (+ oy 11.0) (:ink p) "*")
+    (set-cursor-screen ox (+ oy ch 2.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-phone-vitals! [{:keys [hp-cur hp-max w-cur w-max s-cur s-min bpm theme w h]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 374.0))
+        ch (double (or h 84.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    ;; Row 1: HEALTH 15 /15 + 15 green pip blocks
+    (draw-text-at! (+ ox 4.0) (+ oy 4.0) (:accent p) "HEALTH")
+    (draw-bold-at! (+ ox 60.0) (+ oy 4.0) (:ink p) (str hp-cur))
+    (draw-text-at! (+ ox 82.0) (+ oy 4.0) (:muted p) (str "/" hp-max))
+    (let [px (+ ox 118.0) pw (- cw 122.0) n (max 1 (long hp-max)) gap 2.5
+          bw (/ (- pw (* gap (dec n))) (double n))]
+      (loop [i 0]
+        (when (< i n)
+          (let [x1 (+ px (* i (+ bw gap)))]
+            (fill-rect! x1 (+ oy 3.0) (+ x1 bw) (+ oy 19.0)
+                        (if (< i hp-cur) (:nominal p) (:border p)) (if (< i hp-cur) 0.96 0.35)))
+          (recur (inc i)))))
+    ;; Row 2: WOUNDS [][][]  STRESS 3 MIN 2  ARMOR -
+    (draw-text-at! (+ ox 4.0) (+ oy 32.0) (:accent p) "WOUNDS")
+    (loop [i 0]
+      (when (< i (max 1 (long w-max)))
+        (let [bx (+ ox 66.0 (* i 18.0))]
+          (stroke-rect! bx (+ oy 32.0) (+ bx 13.0) (+ oy 45.0) (:accent p) 0.9 1.4))
+        (recur (inc i))))
+    (draw-text-at! (+ ox 134.0) (+ oy 32.0) (:accent p) "STRESS")
+    (draw-bold-at! (+ ox 190.0) (+ oy 32.0) (:ink p) (str s-cur))
+    (draw-text-at! (+ ox 208.0) (+ oy 32.0) (:muted p) (str "MIN " s-min))
+    (draw-text-at! (+ ox 270.0) (+ oy 32.0) (:muted p) "ARMOR -")
+    ;; Row 3: PULSE 76 BPM + green ECG waveform
+    (draw-text-at! (+ ox 4.0) (+ oy 60.0) (:accent p) "PULSE")
+    (draw-bold-at! (+ ox 54.0) (+ oy 60.0) (:ink p) (str (or bpm 76)))
+    (draw-text-at! (+ ox 78.0) (+ oy 60.0) (:muted p) "BPM")
+    (let [[nr ng nb] (:nominal p)
+          ex (+ ox 114.0) ey (+ oy 67.0)]
+      (add-line-screen ex ey (+ ex 42.0) ey (double nr) (double ng) (double nb) 0.95 1.8)
+      (add-line-screen (+ ex 42.0) ey (+ ex 46.0) (- ey 8.0) (double nr) (double ng) (double nb) 0.95 1.8)
+      (add-line-screen (+ ex 46.0) (- ey 8.0) (+ ex 50.0) (+ ey 5.0) (double nr) (double ng) (double nb) 0.95 1.8)
+      (add-line-screen (+ ex 50.0) (+ ey 5.0) (+ ex 54.0) ey (double nr) (double ng) (double nb) 0.95 1.8)
+      (add-line-screen (+ ex 54.0) ey (+ ex 68.0) ey (double nr) (double ng) (double nb) 0.95 1.8))
+    (set-cursor-screen ox (+ oy ch 2.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-phone-id-card! [{:keys [name class-name callsign theme w h]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 374.0))
+        ch (double (or h 58.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (fill-rect! ox oy (+ ox 54.0) (+ oy 54.0) (:chrome p) 1.0)
+    (stroke-rect! ox oy (+ ox 54.0) (+ oy 54.0) (:ink p) 0.95 1.5)
+    (stroke-rect! (+ ox 13.0) (+ oy 14.0) (+ ox 41.0) (+ oy 38.0) (:ink p) 0.95 1.8)
+    (add-line-screen (+ ox 17.0) (+ oy 24.0) (+ ox 37.0) (+ oy 24.0) 0.93 0.95 0.96 0.95 2.0)
+    (draw-big-at! (+ ox 66.0) (+ oy 2.0) (:ink p) 1.55 (or name "DESHAWN OKAFOR"))
+    (draw-text-at! (+ ox 66.0) (+ oy 36.0) (:accent p) (str class-name "   CALLSIGN " callsign))
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-phone-stat-grid! [{:keys [stats theme w h]} _ _]
+  (let [p     (theme/palette-for theme)
+        cw    (double (or w 374.0))
+        ch    (double (or h 194.0))
+        ox    (double (cursor-screen-x))
+        oy    (double (cursor-screen-y))
+        gap   8.0
+        bw    (* 0.5 (- cw gap))
+        bh    92.0
+        items [["STRENGTH" (:strength stats)] ["SPEED" (:speed stats)]
+               ["INTELLECT" (:intellect stats)] ["COMBAT" (:combat stats)]]]
+    (loop [i 0]
+      (when (< i 4)
+        (let [[lbl val] (nth items i)
+              col (mod i 2) row (quot i 2)
+              bx (+ ox (* col (+ bw gap)))
+              by (+ oy (* row (+ bh gap)))]
+          (fill-rect! bx by (+ bx bw) (+ by bh) (:chrome p) 0.96)
+          (stroke-rect! bx by (+ bx bw) (+ by bh) (:border p) 0.9 1.0)
+          (draw-text-at! (+ bx 12.0) (+ by 10.0) (:accent p) lbl)
+          (draw-big-at! (+ bx 12.0) (+ by 32.0) (:ink p) 1.75 (str (or val 40)))
+          (draw-text-at! (+ bx 12.0) (+ by 68.0) (:accent p) "[::] ROLL"))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch 2.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-phone-save-grid! [{:keys [saves theme w h]} _ _]
+  (let [p     (theme/palette-for theme)
+        cw    (double (or w 374.0))
+        ch    (double (or h 96.0))
+        ox    (double (cursor-screen-x))
+        oy    (double (cursor-screen-y))
+        gap   8.0
+        bw    (/ (- cw (* 2.0 gap)) 3.0)
+        items [["SANITY" (:sanity saves)] ["FEAR" (:fear saves)] ["BODY" (:body saves)]]]
+    (loop [i 0]
+      (when (< i 3)
+        (let [[lbl val] (nth items i)
+              bx (+ ox (* i (+ bw gap)))]
+          (fill-rect! bx oy (+ bx bw) (+ oy ch) (:chrome p) 0.96)
+          (stroke-rect! bx oy (+ bx bw) (+ oy ch) (:border p) 0.9 1.0)
+          (draw-text-at! (+ bx 10.0) (+ oy 10.0) (:accent p) lbl)
+          (draw-big-at! (+ bx 10.0) (+ oy 32.0) (:ink p) 1.75 (str (or val 30)))
+          (draw-text-at! (+ bx 10.0) (+ oy 70.0) (:accent p) "[::] ROLL"))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch 2.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-phone-fkeys! [{:keys [active unread theme w h]} _ _]
+  (let [p     (theme/palette-for theme)
+        cw    (double (or w 374.0))
+        ch    (double (or h 52.0))
+        ox    (double (cursor-screen-x))
+        oy    (double (cursor-screen-y))
+        bw    (/ cw 4.0)
+        items [[:sheet "F1" "CREW"] [:nav "F2" "NAV"] [:comms "F3" "COMMS"] [:log "F4" "LOG"]]]
+    (fill-rect! (- ox 8.0) oy (+ ox cw 8.0) (+ oy ch 8.0) (:chrome p) 1.0)
+    (loop [i 0]
+      (when (< i 4)
+        (let [[k fk lbl] (nth items i)
+              bx (+ ox (* i bw))
+              act? (= k active)]
+          (when act?
+            (fill-rect! bx oy (+ bx bw) (+ oy 3.0) (:accent p) 1.0)
+            (fill-rect! bx (+ oy 3.0) (+ bx bw) (+ oy ch) (:selected-bg p) 0.5))
+          (stroke-rect! bx oy (+ bx bw) (+ oy ch) (:border p) 0.65 1.0)
+          (draw-text-at! (+ bx 32.0) (+ oy 8.0) (if act? (:accent p) (:muted p)) fk)
+          (when (and (= :comms k) (pos? (long (or unread 0))))
+            (fill-rect! (+ bx 52.0) (+ oy 6.0) (+ bx 68.0) (+ oy 22.0) (:accent p) 1.0)
+            (draw-bold-at! (+ bx 56.0) (+ oy 7.0) (:void p) (str unread)))
+          (draw-bold-at! (+ bx 22.0) (+ oy 28.0) (if act? (:ink p) (:muted p)) lbl))
+        (recur (inc i))))
+    (set-cursor-screen ox (+ oy ch))
+    (dummy 1.0 1.0)))
+
+(defn- render-phone-skills-header! [{:keys [theme w h]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (double (or w 374.0))
+        ch (double (or h 58.0))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (fill-rect! (- ox 8.0) (- oy 8.0) (+ ox cw 8.0) (+ oy 18.0) (:void p) 0.9)
+    (draw-text-at! (+ ox 4.0) (- oy 2.0) (:border p) "DESHAWN OKAFOR")
+    (fill-rect! (- ox 8.0) (+ oy 18.0) (+ ox cw 8.0) (+ oy ch) (:chrome p) 1.0)
+    (stroke-rect! (- ox 8.0) (+ oy 18.0) (+ ox cw 8.0) (+ oy ch) (:border p) 0.85 1.0)
+    (draw-big-at! (+ ox 12.0) (+ oy 28.0) (:ink p) 1.2 "EDIT SKILLS")
+    (stroke-rect! (- (+ ox cw) 36.0) (+ oy 22.0) (+ ox cw) (+ oy 54.0) (:border p) 0.9 1.0)
+    (draw-bold-at! (- (+ ox cw) 22.0) (+ oy 31.0) (:ink p) "X")
+    (set-cursor-screen ox (+ oy ch 4.0))
+    (dummy 1.0 1.0)))
+
+(defn- render-phone-event-screen! [{:keys [headline subline body severity theme w h]} _ _]
+  (let [p   (theme/palette-for theme)
+        cw  (double (or w 374.0))
+        ch  (double (or h 828.0))
+        ox  (double (cursor-screen-x))
+        oy  (double (cursor-screen-y))
+        col (if (= :danger severity) (:danger-fill p) (:warning p))]
+    (fill-rect! (- ox 8.0) (- oy 8.0) (+ ox cw 8.0) (+ oy ch 8.0) (:chrome p) 1.0)
+    ;; Top & bottom thick hazard blocks
+    (draw-hazard-blocks! (- ox 8.0) (- oy 8.0) (+ cw 16.0) 28.0 col 4)
+    (draw-hazard-blocks! (- ox 8.0) (- (+ oy ch) 20.0) (+ cw 16.0) 28.0 col 4)
+    ;; Megaphone outline
+    (let [[cr cg cb] col
+          mx (+ ox 24.0) my (+ oy 210.0)]
+      (add-line-screen mx (+ my 8.0) (+ mx 20.0) my (double cr) (double cg) (double cb) 0.95 2.0)
+      (add-line-screen (+ mx 20.0) my (+ mx 20.0) (+ my 22.0) (double cr) (double cg) (double cb) 0.95 2.0)
+      (add-line-screen (+ mx 20.0) (+ my 22.0) mx (+ my 14.0) (double cr) (double cg) (double cb) 0.95 2.0)
+      (add-line-screen mx (+ my 8.0) mx (+ my 14.0) (double cr) (double cg) (double cb) 0.95 2.0))
+    ;; Coral-red DANGER pill
+    (fill-rect! (+ ox 18.0) (+ oy 256.0) (+ ox 122.0) (+ oy 286.0) col 1.0)
+    (draw-bold-at! (+ ox 32.0) (+ oy 264.0) (:void p) "/\\ DANGER")
+    ;; Giant bold condensed headline
+    (draw-big-at! (+ ox 18.0) (+ oy 312.0) (:ink p) 2.6 "HULL BREACH")
+    (draw-big-at! (+ ox 18.0) (+ oy 366.0) (:ink p) 2.6 "· CARGO HOLD")
+    ;; Coral-red subline & body
+    (draw-big-at! (+ ox 18.0) (+ oy 440.0) col 1.25 (or subline "SEAL THE BULKHEADS"))
+    (set-cursor-screen (+ ox 18.0) (+ oy 486.0))
+    (text-colored (nth (:muted p) 0) (nth (:muted p) 1) (nth (:muted p) 2)
+                  (or body "The deck shudders. Then the alarms."))
+    ;; Bottom buttons: UNDERSTOOD + diagonal-striped violet SAFETY
+    (let [by (- (+ oy ch) 144.0)]
+      (fill-rect! (+ ox 16.0) by (- (+ ox cw) 16.0) (+ by 44.0) (:bg p) 0.85)
+      (stroke-rect! (+ ox 16.0) by (- (+ ox cw) 16.0) (+ by 44.0) (:border p) 0.95 1.2)
+      (draw-bold-at! (+ ox 132.0) (+ by 14.0) (:ink p) "[v]  UNDERSTOOD")
+      (draw-safety-striped-box! (+ ox 16.0) (+ by 54.0) (- cw 32.0) 44.0 p "SAFETY"))
+    (set-cursor-screen ox (+ oy ch))
+    (dummy 1.0 1.0)))
+
+(defn- draw-curved-wire! [x1 y1 x2 y2 sag [r g b] cut? p]
+  (let [steps 16
+        pt (fn [t]
+             [(+ x1 (* t (- x2 x1)))
+              (+ y1 (* sag 4.0 t (- 1.0 t)))])]
+    (loop [i 0]
+      (when (< i steps)
+        (when (or (not cut?) (< i 6) (> i 9))
+          (let [[ax ay] (pt (/ (double i) steps))
+                [bx by] (pt (/ (double (inc i)) steps))]
+            (add-line-screen ax ay bx by (double r) (double g) (double b) 0.98 6.5)))
+        (recur (inc i))))
+    (when cut?
+      (let [[lx ly] (pt 0.38)
+            [rx ry] (pt 0.62)
+            [cr cg cb] (:dev-copper p)
+            [wr wg wb] (:warning p)
+            mx (* 0.5 (+ lx rx))
+            my (* 0.5 (+ ly ry))]
+        (add-circle-filled-screen lx ly 3.5 (double cr) (double cg) (double cb) 1.0)
+        (add-circle-filled-screen rx ry 3.5 (double cr) (double cg) (double cb) 1.0)
+        ;; Amber electric sparks above the cut
+        (add-line-screen (- mx 6.0) (- my 8.0) (- mx 12.0) (- my 22.0) (double wr) (double wg) (double wb) 0.95 2.0)
+        (add-line-screen mx (- my 10.0) mx (- my 26.0) (double wr) (double wg) (double wb) 0.95 2.0)
+        (add-line-screen (+ mx 6.0) (- my 8.0) (+ mx 12.0) (- my 22.0) (double wr) (double wg) (double wb) 0.95 2.0)))))
+
+(defn- render-phone-puzzle-screen! [{:keys [name clock wires cut-indices last-label theme w h]} _ _]
+  (let [p   (theme/palette-for theme)
+        cw  (double (or w 374.0))
+        ch  (double (or h 828.0))
+        ox  (double (cursor-screen-x))
+        oy  (double (cursor-screen-y))
+        amb (:warning p)
+        wire-col {:red (:wire-red p) :blue (:wire-blue p) :yellow (:wire-yellow p)
+                  :white (:wire-white p) :green (:wire-green p)}]
+    (fill-rect! (- ox 8.0) (- oy 8.0) (+ ox cw 8.0) (+ oy ch 8.0) (:chrome p) 1.0)
+    ;; Top amber hazard blocks
+    (draw-hazard-blocks! (- ox 8.0) (- oy 8.0) (+ cw 16.0) 28.0 amb 4)
+    ;; YOU SOLVE THIS amber pill
+    (fill-rect! (+ ox 16.0) (+ oy 46.0) (+ ox 186.0) (+ oy 76.0) amb 1.0)
+    (draw-bold-at! (+ ox 32.0) (+ oy 54.0) (:void p) "o-  YOU SOLVE THIS")
+    ;; Giant bold AIRLOCK OVERRIDE
+    (draw-big-at! (+ ox 16.0) (+ oy 96.0) (:ink p) 2.55 "AIRLOCK")
+    (draw-big-at! (+ ox 16.0) (+ oy 146.0) (:ink p) 2.55 "OVERRIDE")
+    ;; Clock + rule hint
+    (draw-big-at! (+ ox 18.0) (+ oy 218.0) amb 1.65 (or clock "02:01"))
+    (draw-bold-at! (+ ox 120.0) (+ oy 226.0) (:ink p) "A WRONG CUT FAILS IT")
+    ;; Skeuomorphic gunmetal hardware plate
+    (let [px (+ ox 16.0) py (+ oy 268.0) pw (- cw 32.0) ph 382.0]
+      (fill-rect! px py (+ px pw) (+ py ph) (:dev-plate p) 1.0)
+      (stroke-rect! px py (+ px pw) (+ py ph) (:dev-plate-hi p) 0.95 1.8)
+      ;; 4 corner screws
+      (doseq [[sx sy] [[(+ px 12.0) (+ py 12.0)] [(- (+ px pw) 12.0) (+ py 12.0)]
+                       [(+ px 12.0) (- (+ py ph) 12.0)] [(- (+ px pw) 12.0) (- (+ py ph) 12.0)]]]
+        (add-circle-filled-screen sx sy 4.0 (nth (:dev-screw p) 0) (nth (:dev-screw p) 1) (nth (:dev-screw p) 2) 1.0))
+      ;; Top amber LED
+      (add-circle-filled-screen (+ px (* 0.5 pw)) (+ py 16.0) 7.0 (nth (:dev-plate-lo p) 0) (nth (:dev-plate-lo p) 1) (nth (:dev-plate-lo p) 2) 1.0)
+      (add-circle-filled-screen (+ px (* 0.5 pw)) (+ py 16.0) 4.5 (nth amb 0) (nth amb 1) (nth amb 2) 1.0)
+      ;; 5 numbered wires
+      (loop [i 0]
+        (when (< i (count wires))
+          (let [wk   (nth wires i)
+                wy   (+ py 58.0 (* i 54.0))
+                lx   (+ px 36.0)
+                rx   (+ px 198.0)
+                cut? (contains? (or cut-indices #{}) (str i))
+                lbl  (str/upper-case (clojure.core/name wk))]
+            ;; Wire first
+            (draw-curved-wire! (+ lx 12.0) wy (- rx 12.0) wy 14.0 (get wire-col wk (:ink p)) cut? p)
+            ;; Left & right metallic terminals
+            (add-circle-filled-screen lx wy 13.0 0.08 0.10 0.12 1.0)
+            (add-circle-filled-screen lx wy 10.0 0.25 0.29 0.33 1.0)
+            (draw-bold-at! (- lx 4.0) (- wy 7.0) (:ink p) (str (inc i)))
+            (add-circle-filled-screen rx wy 13.0 0.08 0.10 0.12 1.0)
+            (add-circle-filled-screen rx wy 10.0 0.24 0.27 0.31 1.0)
+            ;; Color label (strikethrough if cut!)
+            (if cut?
+              (do (set-cursor-screen (+ rx 22.0) (- wy 7.0))
+                  (text-strikethrough (nth (:muted p) 0) (nth (:muted p) 1) (nth (:muted p) 2) lbl))
+              (draw-bold-at! (+ rx 22.0) (- wy 7.0) (:ink p) lbl)))
+          (recur (inc i))))
+      ;; PICK A WIRE plate button
+      (fill-rect! (+ px 18.0) (- (+ py ph) 64.0) (- (+ px pw) 18.0) (- (+ py ph) 18.0) [0.35 0.44 0.53] 0.92)
+      (draw-bold-at! (+ px 116.0) (- (+ py ph) 48.0) (:void p) "PICK A WIRE"))
+    ;; Below plate: X GIVE UP, CUT · SAFE, 2 · BLUE CUT · SAFE, MINIMISE
+    (draw-bold-at! (+ ox 26.0) (+ oy 674.0) (:accent p) "X   GIVE UP")
+    (draw-big-at! (+ ox 16.0) (+ oy 716.0) (:ink p) 1.15 "CUT · SAFE")
+    (draw-text-at! (+ ox 16.0) (+ oy 748.0) (:muted p) (or last-label "2 · BLUE  CUT · SAFE"))
+    (let [my (- (+ oy ch) 48.0)]
+      (stroke-rect! (+ ox 16.0) my (- (+ ox cw) 16.0) (+ my 40.0) (:border p) 0.95 1.2)
+      (draw-bold-at! (+ ox 140.0) (+ my 12.0) (:ink p) "X  MINIMISE"))
+    (set-cursor-screen ox (+ oy ch))
+    (dummy 1.0 1.0)))
 
 (def ^:private app-handlers
   {:atlas/bold-text
    (fn [_ children _]
      (push-font-bold)
-     (try (text (apply str children))
-          (finally (pop-font))))
+     (try (text (apply str children)) (finally (pop-font))))
 
    :atlas/bold-colored
    (fn [attrs children _]
-     (let [[r g b] (or (:color attrs) [0.9 0.9 0.9])]
+     (let [[r g b] (or (:color attrs) [0.93 0.95 0.96])]
        (push-font-bold)
        (try (text-colored (double r) (double g) (double b) (apply str children))
             (finally (pop-font)))))
 
+   :atlas/big-text
+   (fn [attrs children _]
+     (let [[r g b] (or (:color attrs) [0.93 0.95 0.96])
+           sc      (double (or (:scale attrs) 1.35))]
+       (push-font-bold)
+       (try (text-scaled-wrapped (double r) (double g) (double b) sc (apply str children))
+            (finally (pop-font)))))
+
    :atlas/text-wrapped
    (fn [attrs children _]
-     (let [[r g b] (or (:color attrs) [0.93 0.94 0.96])]
+     (let [[r g b] (or (:color attrs) [0.93 0.95 0.96])]
        (text-wrapped (double r) (double g) (double b) (apply str children))))
 
    :atlas/section-header
-   (fn [_ children _]
-     (separator-text (apply str children)))
+   (fn [_ children _] (separator-text (apply str children)))
 
    :atlas/hspacer
-   (fn [attrs _ _]
-     (dummy (double (or (:w attrs) 8.0)) 1.0))
+   (fn [attrs _ _] (dummy (double (or (:w attrs) 8.0)) 1.0))
 
-   :atlas/vital-gauge
-   (fn [{:keys [label fraction w]} _ _]
-     (set-next-item-width (double (or w 140.0)))
-     (progress-bar (max 0.0 (min 1.0 (double (or fraction 0.0)))) (str (or label ""))))
+   :atlas/vspacer
+   (fn [attrs _ _] (dummy 1.0 (double (or (:h attrs) 6.0))))
 
-   :atlas/skill-tree render-skill-tree!
-   :atlas/deckplan   render-deckplan!})
+   :atlas/home-telemetry      render-home-telemetry!
+   :atlas/home-access-code    render-home-access-code!
+   :atlas/hp-pips             render-hp-pips!
+   :atlas/fill-header         render-fill-header!
+   :atlas/notice-banner       render-notice-banner!
+   :atlas/value-box           render-value-box!
+   :atlas/split-value-box     render-split-value-box!
+   :atlas/stats-saves-grid    render-stats-saves-grid!
+   :atlas/multiline-box       render-multiline-box!
+   :atlas/code-cells          render-code-cells!
+   :atlas/invite-qr-overlay   render-invite-qr-overlay!
+   :atlas/room-invite-scene   render-room-invite-scene!
+   :atlas/wizard-steps        render-wizard-steps!
+   :atlas/skill-tree-vector   render-skill-tree-vector!
+   :atlas/deckplan            render-deckplan!
+   :atlas/event-preview       render-event-preview!
+   :atlas/phone-header        render-phone-header!
+   :atlas/phone-vitals        render-phone-vitals!
+   :atlas/phone-id-card       render-phone-id-card!
+   :atlas/phone-stat-grid     render-phone-stat-grid!
+   :atlas/phone-save-grid     render-phone-save-grid!
+   :atlas/phone-fkeys         render-phone-fkeys!
+   :atlas/phone-skills-header render-phone-skills-header!
+   :atlas/phone-event-screen  render-phone-event-screen!
+   :atlas/phone-puzzle-screen render-phone-puzzle-screen!})
 
 (def ^:private studio-handlers (merge ui/default-handlers app-handlers))
 
@@ -584,17 +1440,17 @@
     (when (not= @applied-theme (:theme st))
       (apply-theme! (:theme st)))
     (when (begin-root "4TL45-9000 Studio")
-      (let [ctx {:emit!         emit!
-                 :handlers      studio-handlers
-                 :confirm-atom  app-state
-                 :confirm-key   :confirm-armed}]
-        (ui/render! (views/view-studio-header st) ctx)
-        (when (or (:sync-tab st) (:sync-crew-tab st))
-          (swap! app-state assoc :sync-tab nil :sync-crew-tab nil))
-        (let [st'    @app-state
-              layout {:avail-w (content-avail-x)
-                      :avail-h (content-avail-y)}]
-          (ui/render! (views/view-studio-body st' layout) ctx))))
+      (let [ctx    {:emit!        emit!
+                    :handlers     studio-handlers
+                    :confirm-atom app-state
+                    :confirm-key  :confirm-armed}
+            layout {:avail-w (content-avail-x)
+                    :avail-h (content-avail-y)}]
+        (ui/render! (views/view-studio-header st layout) ctx)
+        (let [st'     @app-state
+              layout' {:avail-w (content-avail-x)
+                       :avail-h (content-avail-y)}]
+          (ui/render! (views/view-studio-body st' layout') ctx))))
     (end-root)))
 
 (defn -main [& _args]

@@ -1,5 +1,7 @@
 (ns atlas.capture-screenshots
-  "Captures real OpenGL/Xvfb PNG screenshots of `atlas-studio.com` via `kit.test-driver`."
+  "Captures all 14 real OpenGL/Xvfb PNG screenshots of `atlas-studio.com` via `kit.test-driver`,
+   recreating the complete upstream 4TL45-9000 README screenshot set (9 desktop 1440x900 + 5 phone 390x844).
+   Run inside an Xvfb display >= 1440x900 (e.g. `xvfb-run -a -s \"-screen 0 1600x1000x24\" ...`)."
   (:include "cstdlib")
   (:require [kit.test-driver :as td]))
 
@@ -15,53 +17,38 @@
     (second res)
     (throw (ex-info (str ctx ": " (pr-str (second res))) {:result res}))))
 
-(defn- snap! [dir fname]
-  (ok! (td/step! 6) (str "settle " fname))
-  (let [p (str dir "/" fname)]
-    (ok! (td/screenshot! p) (str "screenshot " p))
-    (println "  captured" p)))
+(defn- capture-one! [bin out fname w h env-extra]
+  (let [env (merge {"KIT_WINDOW_W" (str w)
+                    "KIT_WINDOW_H" (str h)}
+                   env-extra)
+        path (str out "/" fname)]
+    (ok! (td/connect-process! {:binary bin :backend :display :env env})
+         (str "connect " fname))
+    (try
+      (ok! (td/step! 8) (str "settle " fname))
+      (ok! (td/screenshot! path) (str "screenshot " path))
+      (println "  captured" path (str "(" w "x" h ")"))
+      (finally
+        (td/disconnect-process!)))))
 
 (defn -main [& _args]
   (let [bin (getenv-str "ATLAS_STUDIO_BIN" "./target/atlas-studio.com")
-        out (getenv-str "ATLAS_SHOT_DIR" "./docs/screenshots")]
-    (println "Capturing screenshots from" bin "->" out)
-    (ok! (td/connect-process! {:binary bin :backend :xvfb
-                               :env {"KIT_WINDOW_W" "1280" "KIT_WINDOW_H" "800"}})
-         "connect :xvfb")
-    (try
-      ;; 1. 1 OPS (after rolling one stat check + applying damage so feed & prompts are populated)
-      (ok! (td/step! 6) "boot")
-      (ok! (td/click! "Panic Check") "click Panic Check")
-      (ok! (td/step! 4) "settle panic")
-      (ok! (td/click! "Apply Damage") "click Apply Damage")
-      (snap! out "01-ops-night-watch.png")
-
-      ;; 2. 2 CREW + imnodes Skill Tree DAG
-      (ok! (td/click! "2 CREW") "click 2 CREW")
-      (snap! out "02-crew-skill-tree.png")
-
-      ;; 3. 3 MAP tactical CRT deckplan (reveal one more zone first)
-      (ok! (td/click! "3 MAP") "click 3 MAP")
-      (ok! (td/click! "Cycle Door") "click Cycle Door")
-      (snap! out "03-map-deckplan.png")
-
-      ;; 4. 4 PUZZLES armed live run
-      (ok! (td/click! "4 PUZZLES") "click 4 PUZZLES")
-      (ok! (td/click! "Arm Puzzle") "click Arm Puzzle")
-      (ok! (td/step! 4) "settle arm")
-      (ok! (td/click! "Give Hint") "click Give Hint")
-      (snap! out "04-puzzles-live.png")
-
-      ;; 5. CREW TERMINAL (Player View with Fog-of-War, Spanish ES)
-      (ok! (td/click! "CREW TERMINAL") "click CREW TERMINAL")
-      (ok! (td/step! 4) "settle crew")
-      (ok! (td/click! "ES") "click ES")
-      (snap! out "05-crew-terminal-es.png")
-
-      ;; 6. Crew Terminal NAV (Fog-of-War map view)
-      (ok! (td/click! "NAV") "click NAV")
-      (snap! out "06-crew-nav-fow.png")
-
-      (println "All 6 screenshots captured cleanly!")
-      (finally
-        (td/disconnect-process!)))))
+        out (getenv-str "ATLAS_SHOT_DIR" "./docs/assets/screens")]
+    (println "Capturing all 14 4TL45-9000 screenshots from" bin "->" out)
+    ;; 9 Desktop Screenshots (1440x900)
+    (capture-one! bin out "home.png"        1440 900 {"ATLAS_PERSPECTIVE" "home"})
+    (capture-one! bin out "room-invite.png" 1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "room" "ATLAS_MODAL" "invite" "ATLAS_ROOM_PHASE" "lobby"})
+    (capture-one! bin out "ops.png"         1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "ops"})
+    (capture-one! bin out "crew.png"        1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "crew"})
+    (capture-one! bin out "skills.png"      1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "crew" "ATLAS_MODAL" "wizard-skills"})
+    (capture-one! bin out "map.png"         1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "map" "ATLAS_MAP_TAB" "play" "ATLAS_ROOM_PHASE" "lobby"})
+    (capture-one! bin out "puzzles.png"     1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "map" "ATLAS_MAP_TAB" "puzzles" "ATLAS_ARM_WIRES" "1"})
+    (capture-one! bin out "comms.png"       1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "comms"})
+    (capture-one! bin out "events.png"      1440 900 {"ATLAS_PERSPECTIVE" "warden" "ATLAS_VIEW" "events"})
+    ;; 5 Phone Screenshots (390x844)
+    (capture-one! bin out "phone-crew.png"   390 844 {"ATLAS_PERSPECTIVE" "crew" "ATLAS_CREW_TAB" "sheet"})
+    (capture-one! bin out "phone-skills.png" 390 844 {"ATLAS_PERSPECTIVE" "crew" "ATLAS_CREW_OVERLAY" "skills"})
+    (capture-one! bin out "phone-nav.png"    390 844 {"ATLAS_PERSPECTIVE" "crew" "ATLAS_CREW_TAB" "nav"})
+    (capture-one! bin out "phone-event.png"  390 844 {"ATLAS_PERSPECTIVE" "crew" "ATLAS_CREW_OVERLAY" "event"})
+    (capture-one! bin out "phone-puzzle.png" 390 844 {"ATLAS_PERSPECTIVE" "crew" "ATLAS_CREW_OVERLAY" "puzzle" "ATLAS_ARM_WIRES" "1"})
+    (println "All 14 screenshots captured cleanly!")))

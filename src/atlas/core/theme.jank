@@ -28,10 +28,28 @@
     :grid    [0.240 0.330 0.420]
     :lcd-bg  [0.024 0.075 0.051]  ;; #06130d
     :lcd-ink [0.553 1.000 0.722]  ;; #8dffb8
-    :tok-crew    [0.490 0.860 0.650]
+    :tok-crew    [0.447 0.839 0.624]
     :tok-npc     [0.710 0.851 0.992]
     :tok-monster [0.950 0.620 0.320]
-    :tok-prop    [0.933 0.945 0.957]}
+    :tok-prop    [0.933 0.945 0.957]
+    :chrome      [0.082 0.125 0.169]  ;; #15202b
+    :card        [0.098 0.153 0.208]  ;; #192735
+    :border      [0.240 0.335 0.430]  ;; subtle steel line
+    :border-hi   [0.580 0.737 0.890]  ;; #94bce3
+    :selected-bg [0.165 0.255 0.345]
+    :danger-fill [0.941 0.439 0.408]  ;; #f07068 coral red
+    :danger-ink  [0.980 0.560 0.520]
+    :safety-alt  [0.640 0.460 0.800]
+    :dev-plate   [0.165 0.188 0.212]  ;; #2a3036 gunmetal
+    :dev-plate-hi [0.275 0.314 0.353] ;; #46505a
+    :dev-plate-lo [0.051 0.063 0.075] ;; #0d1013
+    :dev-screw   [0.451 0.494 0.529]  ;; #737e87
+    :dev-copper  [0.835 0.541 0.310]  ;; #d58a4f
+    :wire-red    [0.941 0.439 0.408]
+    :wire-blue   [0.440 0.630 0.810]
+    :wire-yellow [0.949 0.761 0.349]
+    :wire-white  [0.920 0.935 0.950]
+    :wire-green  [0.490 0.855 0.625]}
 
    :day
    {:dark?   false
@@ -81,7 +99,10 @@
   (if (contains? palettes k) k :night))
 
 (defn palette-for [k]
-  (get palettes (normalize-theme k)))
+  (let [nk (normalize-theme k)]
+    (if (= :night nk)
+      (:night palettes)
+      (merge (:night palettes) (get palettes nk)))))
 
 (defn next-theme [k]
   (cond
