@@ -1,0 +1,601 @@
+(ns atlas.studio
+  "4TL45-9000 Studio — Thin Imperative Shell over Pure Initial Encoding (`atlas.ui.views`).
+   Architectural invariants (Kit v0.4.12):
+   - All view trees are pure data in `atlas.ui.views` / `atlas.ui.surfaces`
+     (verified display-free by `atlas.studio-views-test` and `lein cosmo check-ui-facade`).
+   - All layout + interactive facade controls interpret through `kit.ui-components/render!`.
+   - Path 2 `app-handlers` render ONLY custom canvas / display widgets:
+     * `:atlas/skill-tree` (`imnodes` Mothership 1e Skill Tree DAG)
+     * `:atlas/deckplan`   (`ImDrawList` CRT tactical deckplan with FoW zones, doors, tokens & range ruler)
+     * `:atlas/vital-gauge`, `:atlas/bold-text`, `:atlas/bold-colored`, `:atlas/text-wrapped`, `:atlas/section-header`
+   - All commands route through one flat HashMap `emit!` dispatcher to pure `atlas.core.engine/step`."
+  (:include "cstdlib")
+  (:include "plot_bridge.hpp")
+  (:require [clojure.string :as str]
+            [kit.diag :as diag]
+            [kit.edn :as kedn]
+            [kit.ui-components :as ui]
+            [atlas.core.engine :as engine]
+            [atlas.core.pack :as pack]
+            [atlas.core.theme :as theme]
+            [atlas.core.studio-views :as views])
+  (:refer-global :rename {std.getenv                  getenv
+                          ui.set_palette              set-palette!
+                          ui.begin_root               begin-root
+                          ui.end_root                 end-root
+                          ui.text                     text
+                          ui.text_colored             text-colored
+                          ui.text_wrapped             text-wrapped
+                          ui.push_font_bold           push-font-bold
+                          ui.pop_font                 pop-font
+                          ui.separator_text           separator-text
+                          ui.dummy                    dummy
+                          ui.progress                 progress-bar
+                          ui.set_next_item_width      set-next-item-width
+                          ui.content_avail_x          content-avail-x
+                          ui.content_avail_y          content-avail-y
+                          ui.cursor_screen_x          cursor-screen-x
+                          ui.cursor_screen_y          cursor-screen-y
+                          ui.set_cursor_screen        set-cursor-screen
+                          ui.add_line_screen          add-line-screen
+                          ui.add_rect_screen          add-rect-screen
+                          ui.add_circle_filled_screen add-circle-filled-screen
+                          ui.nodes_begin              nodes-begin
+                          ui.nodes_end                nodes-end
+                          ui.node_begin               node-begin
+                          ui.node_end                 node-end
+                          ui.node_input               node-input
+                          ui.node_output              node-output
+                          ui.node_link                node-link
+                          ui.node_title_color         node-title-color
+                          ui.node_title_color_pop     node-title-color-pop
+                          ui.begin_child_plain        begin-child-plain
+                          ui.end_child                end-child}))
+
+(def ^:private valid-warden-tabs #{:ops :crew :map :puzzles :comms :events :notes :replay})
+(def ^:private valid-crew-tabs   #{:sheet :nav :comms :puzzles :safety})
+
+(defn valid-studio-state?
+  "Atom :validator enforcing structural Studio invariants before any swap! commits."
+  [st]
+  (boolean
+   (and (map? st)
+        (contains? valid-warden-tabs (:active-tab st))
+        (contains? valid-crew-tabs (:crew-tab st))
+        (contains? #{:warden :crew} (:perspective st))
+        (contains? #{:en :es} (:locale st))
+        (contains? #{:night :day :high-contrast} (:theme st))
+        (map? (:room st)))))
+
+(defn- initial-studio-state []
+  {:room                 (engine/demo-room (pack/load-pack))
+   :active-tab           :ops
+   :crew-tab             :sheet
+   :sync-tab             nil
+   :sync-crew-tab        nil
+   :perspective          :warden
+   :crew-seat-id         "seat-1"
+   :locale               :en
+   :theme                :night
+   :selected-char-id     "ch-1"
+   :cmd-input            ""
+   :dmg-amount           6
+   :dmg-wound-type       :blunt
+   :dmg-anti-armor?      false
+   :roll-adv             :none
+   :new-crew-name        "Cpl. Reyes"
+   :new-crew-class       "marine"
+   :show-skill-tree?     true
+   :selected-starter-map "kestrel-freighter"
+   :map-players-see?     false
+   :ruler-a              "tok-ch-1"
+   :ruler-b              "kestrel-freighter-o1"
+   :selected-puzzle-id   "puz-1"
+   :puzzle-solver-seat   "seat-1"
+   :puzzle-try-input     ""
+   :selected-channel-id  "chan-all"
+   :comms-input          ""
+   :new-channel-name     "BRIDGE-SEC"
+   :selected-event-key   "hull-breach"
+   :timer-label          "O2 SCRUBBER"
+   :new-note-title       "DECK B CLUES"
+   :new-note-body        ""
+   :save-name            "Checkpoint"
+   :replay-idx           0
+   :confirm-armed        nil
+   :status-msg           nil})
+
+(defonce app-state (atom nil))
+(defonce ^:private booted? (atom false))
+(defonce ^:private applied-theme (atom nil))
+
+(defn- getenv-str [k]
+  (let [raw (getenv k)]
+    (when-not (cpp/! raw)
+      (let [s (str (cpp/std.string. raw))]
+        (when-not (str/blank? s) s)))))
+
+(defn- apply-theme! [theme-k]
+  (let [p (theme/palette-for theme-k)
+        [bgr bgg bgb] (:bg p)
+        [sfr sfg sfb] (:surface p)
+        [acr acg acb] (:accent p)
+        [txr txg txb] (:ink p)]
+    (set-palette! (boolean (:dark? p))
+                  (double bgr) (double bgg) (double bgb)
+                  (double sfr) (double sfg) (double sfb)
+                  (double acr) (double acg) (double acb)
+                  (double txr) (double txg) (double txb))
+    (reset! applied-theme theme-k)))
+
+(defn- ensure-initialized! []
+  (when-not @booted?
+    (reset! booted? true)
+    (let [base  (initial-studio-state)
+          v-env (getenv-str "ATLAS_VIEW")
+          l-env (getenv-str "ATLAS_LOCALE")
+          t-env (getenv-str "ATLAS_THEME")
+          p-env (getenv-str "ATLAS_PERSPECTIVE")
+          st0   (cond-> base
+                  (and v-env (contains? valid-warden-tabs (keyword v-env)))
+                  (assoc :active-tab (keyword v-env) :sync-tab (keyword v-env))
+                  (= "es" l-env) (assoc :locale :es)
+                  (and t-env (contains? #{:night :day :high-contrast} (keyword t-env)))
+                  (assoc :theme (keyword t-env))
+                  (= "crew" p-env) (assoc :perspective :crew))]
+      (reset! app-state st0)
+      (set-validator! app-state valid-studio-state?)
+      (diag/ensure-init! "ATLAS_DEBUG" app-state
+                         #(select-keys % [:perspective :active-tab :crew-tab :locale :theme]))
+      (apply-theme! (:theme st0))
+      (diag/milestone! "4TL45-9000 Studio booted:" (get-in st0 [:room :room :name])))))
+
+;; ---------- Pure Engine Dispatch & Command Router ----------
+
+(defn- dispatch-engine! [eng-cmd]
+  (let [pk (pack/load-pack)]
+    (swap! app-state
+           (fn [st]
+             (let [res (engine/step pk (:room st) eng-cmd)]
+               (if (= :valid (first res))
+                 (let [rm' (second res)]
+                   (assoc st
+                          :room rm'
+                          :replay-idx (max 0 (dec (count (:history rm'))))
+                          :status-msg nil))
+                 (assoc st :status-msg (str "ERR: " (:msg (second res))))))))))
+
+(defn- emit-view! [{:keys [view]}]
+  (swap! app-state
+         (fn [st]
+           (if (= :crew (:perspective st))
+             (if (contains? valid-crew-tabs view)
+               (assoc st :crew-tab view)
+               st)
+             (if (contains? valid-warden-tabs view)
+               (assoc st :active-tab view)
+               st)))))
+
+(def ^:private studio-cmd-handlers
+  {:engine
+   (fn [{:keys [cmd]}] (dispatch-engine! cmd))
+
+   :studio/toggle-perspective
+   (fn [_]
+     (swap! app-state (fn [st]
+                        (let [nxt (if (= :warden (:perspective st)) :crew :warden)]
+                          (assoc st :perspective nxt :status-msg nil)))))
+
+   :studio/select-crew-seat
+   (fn [{:keys [value]}]
+     (swap! app-state assoc :crew-seat-id value))
+
+   :studio/toggle-locale
+   (fn [_]
+     (swap! app-state update :locale #(if (= :es %) :en :es)))
+
+   :studio/cycle-theme
+   (fn [_]
+     (let [nxt (theme/next-theme (:theme @app-state))]
+       (swap! app-state assoc :theme nxt)
+       (apply-theme! nxt)))
+
+   :studio/save-room
+   (fn [_]
+     (let [res (kedn/write-file! "room.edn" (engine/room->edn-payload (:room @app-state)))]
+       (swap! app-state assoc :status-msg
+              (if (= :ok (first res)) "Saved room to room.edn" (str "Save failed: " (:msg (second res)))))))
+
+   :studio/load-room
+   (fn [_]
+     (let [res (kedn/read-file "room.edn")]
+       (if (= :ok (first res))
+         (let [parsed (engine/edn-payload->room (second res))]
+           (if (= :valid (first parsed))
+             (swap! app-state assoc :room (second parsed) :status-msg "Loaded room.edn")
+             (swap! app-state assoc :status-msg (:msg (second parsed)))))
+         (swap! app-state assoc :status-msg (str "Load failed: " (:msg (second res)))))))
+
+   :studio/set-field
+   (fn [{:keys [key value]}]
+     (swap! app-state assoc key value))
+
+   :studio/exec-cmd
+   (fn [_]
+     (let [line (:cmd-input @app-state)]
+       (when-not (str/blank? line)
+         (dispatch-engine! {:type :command/exec :line line})
+         (swap! app-state assoc :cmd-input ""))))
+
+   :studio/quick-roll
+   (fn [{:keys [character-id kind key]}]
+     (dispatch-engine! {:type :roll/check :character-id character-id
+                        :kind kind :key key :advantage (:roll-adv @app-state :none)}))
+
+   :studio/ops-damage
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :damage/apply
+                          :character-id (:selected-char-id st)
+                          :amount (long (or (:dmg-amount st) 6))
+                          :wound-type (or (:dmg-wound-type st) :blunt)
+                          :anti-armor? (boolean (:dmg-anti-armor? st))})))
+
+   :studio/ops-panic
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :roll/panic :character-id (:selected-char-id st)
+                          :advantage (:roll-adv st :none)})))
+
+   :studio/ops-rest
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :roll/rest :character-id (:selected-char-id st)
+                          :advantage (:roll-adv st :none)})))
+
+   :studio/ops-demand-fear
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :demand/issue :kind :save :key :fear
+                          :advantage (:roll-adv st :none)})))
+
+   :studio/quick-create-crew
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :crew/quick-create
+                          :name (or (:new-crew-name st) "Recruit")
+                          :callsign (or (:new-crew-name st) "CREW")
+                          :class-id (or (:new-crew-class st) "marine")})))
+
+   :studio/start-wizard
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :wizard/start
+                          :name (or (:new-crew-name st) "Recruit")
+                          :callsign (or (:new-crew-name st) "ROOKIE")
+                          :class-id (or (:new-crew-class st) "marine")})))
+
+   :studio/wizard-toggle-loadout
+   (fn [{:keys [value]}]
+     (dispatch-engine! {:type :wizard/update :forgo-loadout? (boolean value)}))
+
+   :studio/wizard-cancel
+   (fn [_]
+     (swap! app-state assoc-in [:room :wizard] nil))
+
+   :studio/load-starter-map
+   (fn [_]
+     (dispatch-engine! {:type :map/load-starter :map-id (:selected-starter-map @app-state)}))
+
+   :studio/arm-puzzle
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :puzzle/arm
+                          :puzzle-id (:selected-puzzle-id st)
+                          :solver-seat-id (:puzzle-solver-seat st)
+                          :fresh? false})))
+
+   :studio/submit-puzzle-move
+   (fn [{:keys [run-id]}]
+     (let [inp (:puzzle-try-input @app-state)]
+       (when-not (str/blank? inp)
+         (dispatch-engine! {:type :puzzle/move :run-id run-id :input inp})
+         (swap! app-state assoc :puzzle-try-input ""))))
+
+   :studio/send-comms
+   (fn [_]
+     (let [st   @app-state
+           body (:comms-input st)]
+       (when-not (str/blank? body)
+         (dispatch-engine! {:type :comms/send
+                            :channel-id (:selected-channel-id st)
+                            :from-seat-id "seat-warden"
+                            :from-name "WARDEN"
+                            :body body})
+         (swap! app-state assoc :comms-input ""))))
+
+   :studio/create-channel
+   (fn [_]
+     (let [nm (:new-channel-name @app-state)]
+       (dispatch-engine! {:type :comms/create-channel :name nm})))
+
+   :studio/fire-event-preset
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :event/fire
+                          :template-key (:selected-event-key st)
+                          :locale (:locale st)})))
+
+   :studio/start-timer
+   (fn [_]
+     (dispatch-engine! {:type :timer/start
+                        :label (:timer-label @app-state)
+                        :duration-ms 300000}))
+
+   :studio/set-env-field
+   (fn [{:keys [key value]}]
+     (dispatch-engine! {:type :env/set key (if (= :o2 key) (long value) value)}))
+
+   :studio/add-note
+   (fn [_]
+     (let [st @app-state]
+       (dispatch-engine! {:type :note/add
+                          :name (:new-note-title st)
+                          :text (:new-note-body st)})
+       (swap! app-state assoc :new-note-body "")))
+
+   :studio/mark-save
+   (fn [_]
+     (dispatch-engine! {:type :save/mark :name (:save-name @app-state)}))
+
+   :studio/toggle-setting
+   (fn [{:keys [key value]}]
+     (dispatch-engine! {:type :room/settings key (boolean value)}))
+
+   :studio/replay-resume
+   (fn [_]
+     (dispatch-engine! {:type :replay/resume :index (long (or (:replay-idx @app-state) 0))}))
+
+   :studio/reset-demo
+   (fn [_]
+     (swap! app-state assoc :room (engine/demo-room (pack/load-pack)) :status-msg "Demo room reset."))})
+
+(defn emit! [raw]
+  (when (map? raw)
+    (cond
+      (= :view (:cmd raw))
+      (emit-view! raw)
+
+      (= :ui/set (:cmd raw))
+      (swap! app-state assoc (:key raw) (:value raw))
+
+      (map? (:cmd raw))
+      (let [inner (assoc (:cmd raw) :value (:value raw))]
+        (when-let [h (get studio-cmd-handlers (:type inner))]
+          (h inner)))
+
+      (:type raw)
+      (when-let [h (get studio-cmd-handlers (:type raw))]
+        (h raw)))))
+
+;; ---------- Path 2 Custom Display / Canvas Handlers ----------
+
+(defn- render-skill-tree!
+  "Renders the Mothership 1e Skill Tree DAG using `imnodes` (Trained -> Expert -> Master)."
+  [{:keys [character skills locale theme height]} _ _]
+  (let [p         (theme/palette-for theme)
+        owned-ids (set (keep :pack-ref (:skills character)))
+        by-tier   {:trained (vec (filter #(= :trained (:tier %)) skills))
+                   :expert  (vec (filter #(= :expert (:tier %)) skills))
+                   :master  (vec (filter #(= :master (:tier %)) skills))}
+        idx-of    (into {} (map-indexed (fn [i s] [(:id s) (inc i)]) skills))]
+    (try
+      (when (begin-child-plain "skill-tree-canvas" 0.0 (double (or height 320.0)) false)
+        (nodes-begin)
+        (let [draw-col
+              (fn [tier col-x]
+                (let [tier-skills (get by-tier tier)]
+                  (loop [i 0]
+                    (when (< i (count tier-skills))
+                      (let [sd     (nth tier-skills i)
+                            nid    (get idx-of (:id sd))
+                            in-id  (+ 1000 nid)
+                            out-id (+ 2000 nid)
+                            owned? (contains? owned-ids (:id sd))
+                            prereqs (:prereqs sd)
+                            avail? (or (empty? prereqs) (boolean (some #(contains? owned-ids %) prereqs)))
+                            [r g b] (cond
+                                      owned? (:nominal p)
+                                      avail? (:accent p)
+                                      :else  (:offline p))]
+                        (node-title-color (double r) (double g) (double b))
+                        (node-begin (int nid) (pack/pack-text locale (:name sd))
+                                    (double col-x) (double (+ 12.0 (* i 96.0))))
+                        (when (seq prereqs) (node-input (int in-id) "prereq"))
+                        (when (not= :master tier) (node-output (int out-id) (str/upper-case (name tier))))
+                        (node-end)
+                        (node-title-color-pop))
+                      (recur (inc i))))))]
+          (draw-col :trained 20.0)
+          (draw-col :expert  280.0)
+          (draw-col :master  560.0))
+        ;; Prerequisite links
+        (loop [i 0 lid 5000]
+          (when (< i (count skills))
+            (let [sd      (nth skills i)
+                  to-id   (+ 1000 (get idx-of (:id sd)))
+                  prereqs (:prereqs sd)]
+              (let [lid' (reduce (fn [cur-lid pid]
+                                   (if-let [from-nid (get idx-of pid)]
+                                     (do (node-link (int cur-lid) (int (+ 2000 from-nid)) (int to-id))
+                                         (inc cur-lid))
+                                     cur-lid))
+                                 lid prereqs)]
+                (recur (inc i) lid')))))
+        (nodes-end))
+      (finally (end-child)))))
+
+(defn- render-deckplan!
+  "Renders a crisp CRT tactical deckplan using screen-space `ImDrawList` primitives:
+   grid plate, revealed/fogged zone polygons, doors, color-coded tokens, and range ruler."
+  [{gmap :map :keys [zones tokens fow? ruler-a ruler-b theme w h]} _ _]
+  (let [p  (theme/palette-for theme)
+        cw (max 240.0 (double (or w 640.0)))
+        ch (max 200.0 (double (or h 420.0)))
+        ox (double (cursor-screen-x))
+        oy (double (cursor-screen-y))]
+    (if-not gmap
+      (text-colored (double (nth (:muted p) 0)) (double (nth (:muted p) 1)) (double (nth (:muted p) 2))
+                    "No deckplan loaded.")
+      (let [mw     (max 1.0 (double (:width gmap)))
+            mh     (max 1.0 (double (:height gmap)))
+            scale  (min (/ (- cw 24.0) mw) (/ (- ch 32.0) mh))
+            pad-x  (+ ox 12.0)
+            pad-y  (+ oy 22.0)
+            sx     (fn [x] (+ pad-x (* scale (double x))))
+            sy     (fn [y] (+ pad-y (* scale (double y))))
+            [gr gg gb] (:grid p)
+            [ar ag ab] (:accent p)
+            [mr mg mb] (:muted p)]
+        ;; Title header
+        (text-colored (double ar) (double ag) (double ab)
+                      (str (if (str/blank? (:name gmap)) "[REDACTED DECKPLAN]" (:name gmap))
+                           (if fow? "  [FOG OF WAR]" "  [WARDEN VIEW]")))
+        ;; Outer tactical frame
+        (add-rect-screen pad-x pad-y (+ pad-x (* scale mw)) (+ pad-y (* scale mh))
+                         (double gr) (double gg) (double gb) 0.9 1.5)
+        ;; Grid lines (every 2 cells)
+        (let [step-px (* 2.0 (double (or (:px-per-cell gmap) 32.0)))]
+          (loop [gx step-px]
+            (when (< gx mw)
+              (add-line-screen (sx gx) (sy 0.0) (sx gx) (sy mh)
+                               (double gr) (double gg) (double gb) 0.25 1.0)
+              (recur (+ gx step-px))))
+          (loop [gy step-px]
+            (when (< gy mh)
+              (add-line-screen (sx 0.0) (sy gy) (sx mw) (sy gy)
+                               (double gr) (double gg) (double gb) 0.25 1.0)
+              (recur (+ gy step-px)))))
+        ;; Zone polygons
+        (loop [rem zones]
+          (when (seq rem)
+            (let [z    (first rem)
+                  poly (:polygon z)
+                  n    (count poly)
+                  rev? (boolean (:revealed? z))
+                  [zr zg zb] (if rev? (:accent p) (:muted p))
+                  alpha (if rev? 0.95 0.40)
+                  thick (if rev? 2.2 1.2)]
+              (when (>= n 3)
+                (loop [i 0]
+                  (when (< i n)
+                    (let [a (nth poly i)
+                          b (nth poly (mod (inc i) n))]
+                      (add-line-screen (sx (:x a)) (sy (:y a)) (sx (:x b)) (sy (:y b))
+                                       (double zr) (double zg) (double zb) (double alpha) (double thick)))
+                    (recur (inc i))))
+                ;; Zone centroid label
+                (let [cx (/ (reduce + 0.0 (map #(double (:x %)) poly)) (double n))
+                      cy (/ (reduce + 0.0 (map #(double (:y %)) poly)) (double n))]
+                  (set-cursor-screen (- (sx cx) 28.0) (- (sy cy) 7.0))
+                  (text-colored (double zr) (double zg) (double zb)
+                                (if rev? (:name z) (str "(" (:name z) ")"))))))
+            (recur (rest rem))))
+        ;; Tokens & Doors
+        (loop [rem tokens]
+          (when (seq rem)
+            (let [tk (first rem)
+                  tx (sx (:x tk))
+                  ty (sy (:y tk))
+                  k  (:kind tk)
+                  door-st (get-in tk [:door :state])
+                  [tr tg tb] (cond
+                               (:door tk)
+                               (cond (= :open door-st)   (:nominal p)
+                                     (= :locked door-st) (:danger p)
+                                     :else               (:warning p))
+                               (= :crew k)    (:tok-crew p)
+                               (= :npc k)     (:tok-npc p)
+                               (= :monster k) (:tok-monster p)
+                               :else          (:tok-prop p))
+                  rad (if (= :crew k) 6.5 (if (:door tk) 5.0 5.0))
+                  lbl (cond
+                        (:door tk) (cond (= :open door-st)   "OPEN"
+                                         (= :locked door-st) "LOCK"
+                                         :else               "DOOR")
+                        :else      (:label tk))]
+              (add-circle-filled-screen tx ty (double rad) (double tr) (double tg) (double tb)
+                                        (if (:hidden? tk) 0.35 0.95))
+              (set-cursor-screen (+ tx 8.0) (- ty 6.0))
+              (text-colored (double tr) (double tg) (double tb) lbl))
+            (recur (rest rem))))
+        ;; Range Ruler overlay
+        (when (and ruler-a ruler-b)
+          (let [[wr wg wb] (:warning p)]
+            (add-line-screen (sx (:x ruler-a)) (sy (:y ruler-a))
+                             (sx (:x ruler-b)) (sy (:y ruler-b))
+                             (double wr) (double wg) (double wb) 0.95 2.0)))
+        ;; Advance layout cursor cleanly below canvas
+        (set-cursor-screen ox (+ oy ch))
+        (dummy 1.0 1.0)))))
+
+(def ^:private app-handlers
+  {:atlas/bold-text
+   (fn [_ children _]
+     (push-font-bold)
+     (try (text (apply str children))
+          (finally (pop-font))))
+
+   :atlas/bold-colored
+   (fn [attrs children _]
+     (let [[r g b] (or (:color attrs) [0.9 0.9 0.9])]
+       (push-font-bold)
+       (try (text-colored (double r) (double g) (double b) (apply str children))
+            (finally (pop-font)))))
+
+   :atlas/text-wrapped
+   (fn [attrs children _]
+     (let [[r g b] (or (:color attrs) [0.93 0.94 0.96])]
+       (text-wrapped (double r) (double g) (double b) (apply str children))))
+
+   :atlas/section-header
+   (fn [_ children _]
+     (separator-text (apply str children)))
+
+   :atlas/hspacer
+   (fn [attrs _ _]
+     (dummy (double (or (:w attrs) 8.0)) 1.0))
+
+   :atlas/vital-gauge
+   (fn [{:keys [label fraction w]} _ _]
+     (set-next-item-width (double (or w 140.0)))
+     (progress-bar (max 0.0 (min 1.0 (double (or fraction 0.0)))) (str (or label ""))))
+
+   :atlas/skill-tree render-skill-tree!
+   :atlas/deckplan   render-deckplan!})
+
+(def ^:private studio-handlers (merge ui/default-handlers app-handlers))
+
+;; ---------- Sokol Frame Callback ----------
+
+(defn draw-frame! []
+  (ensure-initialized!)
+  (let [st @app-state]
+    (when (not= @applied-theme (:theme st))
+      (apply-theme! (:theme st)))
+    (when (begin-root "4TL45-9000 Studio")
+      (let [ctx {:emit!         emit!
+                 :handlers      studio-handlers
+                 :confirm-atom  app-state
+                 :confirm-key   :confirm-armed}]
+        (ui/render! (views/view-studio-header st) ctx)
+        (when (or (:sync-tab st) (:sync-crew-tab st))
+          (swap! app-state assoc :sync-tab nil :sync-crew-tab nil))
+        (let [st'    @app-state
+              layout {:avail-w (content-avail-x)
+                      :avail-h (content-avail-y)}]
+          (ui/render! (views/view-studio-body st' layout) ctx))))
+    (end-root)))
+
+(defn -main [& _args]
+  (println "atlas.studio loaded; GUI entry is cpp/gui_main.cpp"))

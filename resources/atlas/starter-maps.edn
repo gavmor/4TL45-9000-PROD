@@ -1,0 +1,1140 @@
+;; Converted from Gixar/4TL45-9000-PROD scripts/starter-maps.mjs
+[
+  {
+    :id "kestrel-freighter"
+    :name "KESTREL-CLASS FREIGHTER"
+    :width 1216
+    :height 672
+    :px-per-cell 32
+    :meters-per-cell 1
+    :bands {:adjacent 1.5 :close 10 :long 30}
+    :zones [
+      {
+        :id "kestrel-freighter-z1"
+        :map-id "kestrel-freighter"
+        :name "AIRLOCK"
+        :hall false
+        :polygon [
+          {:x 32 :y 256}
+          {:x 160 :y 256}
+          {:x 160 :y 416}
+          {:x 32 :y 416}
+        ]
+        :revealed true
+        :env nil
+      }
+      {
+        :id "kestrel-freighter-z2"
+        :map-id "kestrel-freighter"
+        :name "MAIN CORRIDOR"
+        :hall true
+        :polygon [
+          {:x 160 :y 288}
+          {:x 928 :y 288}
+          {:x 928 :y 384}
+          {:x 160 :y 384}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "kestrel-freighter-z3"
+        :map-id "kestrel-freighter"
+        :name "CREW QUARTERS"
+        :hall false
+        :polygon [
+          {:x 192 :y 64}
+          {:x 448 :y 64}
+          {:x 448 :y 288}
+          {:x 192 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "kestrel-freighter-z4"
+        :map-id "kestrel-freighter"
+        :name "GALLEY"
+        :hall false
+        :polygon [
+          {:x 448 :y 64}
+          {:x 672 :y 64}
+          {:x 672 :y 288}
+          {:x 448 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "kestrel-freighter-z5"
+        :map-id "kestrel-freighter"
+        :name "MEDBAY"
+        :hall false
+        :polygon [
+          {:x 672 :y 64}
+          {:x 896 :y 64}
+          {:x 896 :y 288}
+          {:x 672 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "kestrel-freighter-z6"
+        :map-id "kestrel-freighter"
+        :name "CARGO HOLD"
+        :hall false
+        :polygon [
+          {:x 192 :y 384}
+          {:x 576 :y 384}
+          {:x 576 :y 608}
+          {:x 192 :y 608}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "kestrel-freighter-z7"
+        :map-id "kestrel-freighter"
+        :name "ENGINEERING"
+        :hall false
+        :polygon [
+          {:x 576 :y 384}
+          {:x 896 :y 384}
+          {:x 896 :y 608}
+          {:x 576 :y 608}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "kestrel-freighter-z8"
+        :map-id "kestrel-freighter"
+        :name "BRIDGE"
+        :hall false
+        :polygon [
+          {:x 928 :y 192}
+          {:x 1184 :y 192}
+          {:x 1184 :y 480}
+          {:x 928 :y 480}
+        ]
+        :revealed false
+        :env nil
+      }
+    ]
+    :tokens [
+      {
+        :id "kestrel-freighter-d1"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> AIRLOCK"
+        :x 160
+        :y 336
+        :hidden false
+        :locked false
+        :rot 90
+        :door {:state "closed" :zone-id "kestrel-freighter-z1"}
+      }
+      {
+        :id "kestrel-freighter-d2"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> CREW QUARTERS"
+        :x 320
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "kestrel-freighter-z3"}
+      }
+      {
+        :id "kestrel-freighter-d3"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> GALLEY"
+        :x 560
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "kestrel-freighter-z4"}
+      }
+      {
+        :id "kestrel-freighter-d4"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> MEDBAY"
+        :x 784
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "kestrel-freighter-z5"}
+      }
+      {
+        :id "kestrel-freighter-d5"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.door_double"
+        :glyph "D"
+        :label "DOOR -> CARGO HOLD"
+        :x 384
+        :y 384
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "kestrel-freighter-z6"}
+      }
+      {
+        :id "kestrel-freighter-d6"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> ENGINEERING"
+        :x 736
+        :y 384
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "kestrel-freighter-z7"}
+      }
+      {
+        :id "kestrel-freighter-d7"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> BRIDGE"
+        :x 928
+        :y 336
+        :hidden false
+        :locked false
+        :rot 90
+        :door {:state "closed" :zone-id "kestrel-freighter-z8"}
+      }
+      {
+        :id "kestrel-freighter-o1"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.console"
+        :glyph "C"
+        :label "CONSOLE"
+        :x 1088
+        :y 336
+        :hidden false
+        :locked false
+      }
+      {
+        :id "kestrel-freighter-o2"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "item.crate"
+        :glyph "C"
+        :label "CRATE"
+        :x 288
+        :y 512
+        :hidden false
+        :locked false
+      }
+      {
+        :id "kestrel-freighter-o3"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.camera"
+        :glyph "C"
+        :label "CAMERA"
+        :x 448
+        :y 339
+        :hidden false
+        :locked false
+      }
+      {
+        :id "kestrel-freighter-o4"
+        :map-id "kestrel-freighter"
+        :kind "prop"
+        :icon "obj.locker"
+        :glyph "L"
+        :label "LOCKER"
+        :x 848
+        :y 112
+        :hidden false
+        :locked false
+      }
+    ]
+  }
+  {
+    :id "karpov-mining-station"
+    :name "KARPOV MINING STATION"
+    :width 1408
+    :height 736
+    :px-per-cell 32
+    :meters-per-cell 1
+    :bands {:adjacent 1.5 :close 10 :long 30}
+    :zones [
+      {
+        :id "karpov-mining-station-z1"
+        :map-id "karpov-mining-station"
+        :name "MAIN CORRIDOR"
+        :hall true
+        :polygon [
+          {:x 64 :y 288}
+          {:x 1344 :y 288}
+          {:x 1344 :y 384}
+          {:x 64 :y 384}
+        ]
+        :revealed true
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z2"
+        :map-id "karpov-mining-station"
+        :name "DORMITORY"
+        :hall false
+        :polygon [
+          {:x 96 :y 64}
+          {:x 416 :y 64}
+          {:x 416 :y 288}
+          {:x 96 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z3"
+        :map-id "karpov-mining-station"
+        :name "MESS HALL"
+        :hall false
+        :polygon [
+          {:x 416 :y 64}
+          {:x 704 :y 64}
+          {:x 704 :y 288}
+          {:x 416 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z4"
+        :map-id "karpov-mining-station"
+        :name "FOREMAN'S OFFICE"
+        :hall false
+        :polygon [
+          {:x 704 :y 64}
+          {:x 896 :y 64}
+          {:x 896 :y 288}
+          {:x 704 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z5"
+        :map-id "karpov-mining-station"
+        :name "INFIRMARY"
+        :hall false
+        :polygon [
+          {:x 896 :y 64}
+          {:x 1120 :y 64}
+          {:x 1120 :y 288}
+          {:x 896 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z6"
+        :map-id "karpov-mining-station"
+        :name "COMMS"
+        :hall false
+        :polygon [
+          {:x 1120 :y 64}
+          {:x 1312 :y 64}
+          {:x 1312 :y 288}
+          {:x 1120 :y 288}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z7"
+        :map-id "karpov-mining-station"
+        :name "ORE PROCESSING"
+        :hall false
+        :polygon [
+          {:x 96 :y 384}
+          {:x 672 :y 384}
+          {:x 672 :y 640}
+          {:x 96 :y 640}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z8"
+        :map-id "karpov-mining-station"
+        :name "STORAGE"
+        :hall false
+        :polygon [
+          {:x 672 :y 384}
+          {:x 896 :y 384}
+          {:x 896 :y 640}
+          {:x 672 :y 640}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "karpov-mining-station-z9"
+        :map-id "karpov-mining-station"
+        :name "SHUTTLE BAY"
+        :hall false
+        :polygon [
+          {:x 896 :y 384}
+          {:x 1344 :y 384}
+          {:x 1344 :y 704}
+          {:x 896 :y 704}
+        ]
+        :revealed false
+        :env nil
+      }
+    ]
+    :tokens [
+      {
+        :id "karpov-mining-station-d1"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> DORMITORY"
+        :x 256
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "karpov-mining-station-z2"}
+      }
+      {
+        :id "karpov-mining-station-d2"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door_double"
+        :glyph "D"
+        :label "DOOR -> MESS HALL"
+        :x 560
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "karpov-mining-station-z3"}
+      }
+      {
+        :id "karpov-mining-station-d3"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> FOREMAN'S OFFICE"
+        :x 800
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "karpov-mining-station-z4"}
+      }
+      {
+        :id "karpov-mining-station-d4"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> INFIRMARY"
+        :x 1008
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "karpov-mining-station-z5"}
+      }
+      {
+        :id "karpov-mining-station-d5"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> COMMS"
+        :x 1216
+        :y 288
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "karpov-mining-station-z6"}
+      }
+      {
+        :id "karpov-mining-station-d6"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door_double"
+        :glyph "D"
+        :label "DOOR -> ORE PROCESSING"
+        :x 384
+        :y 384
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "karpov-mining-station-z7"}
+      }
+      {
+        :id "karpov-mining-station-d7"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> STORAGE"
+        :x 784
+        :y 384
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "karpov-mining-station-z8"}
+      }
+      {
+        :id "karpov-mining-station-d8"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.door_double"
+        :glyph "D"
+        :label "DOOR -> SHUTTLE BAY"
+        :x 1120
+        :y 384
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "karpov-mining-station-z9"}
+      }
+      {
+        :id "karpov-mining-station-o1"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.console"
+        :glyph "C"
+        :label "CONSOLE"
+        :x 144
+        :y 592
+        :hidden false
+        :locked false
+      }
+      {
+        :id "karpov-mining-station-o2"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "item.crate"
+        :glyph "O"
+        :label "ORE CART"
+        :x 576
+        :y 592
+        :hidden false
+        :locked false
+      }
+      {
+        :id "karpov-mining-station-o3"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.table"
+        :glyph "D"
+        :label "DESK"
+        :x 800
+        :y 144
+        :hidden false
+        :locked false
+      }
+      {
+        :id "karpov-mining-station-o4"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "obj.camera"
+        :glyph "C"
+        :label "CAMERA"
+        :x 704
+        :y 336
+        :hidden false
+        :locked false
+      }
+      {
+        :id "karpov-mining-station-o5"
+        :map-id "karpov-mining-station"
+        :kind "prop"
+        :icon "item.crate"
+        :glyph "C"
+        :label "CRATE"
+        :x 736
+        :y 592
+        :hidden false
+        :locked false
+      }
+    ]
+  }
+  {
+    :id "derelict-corvette"
+    :name "DERELICT CORVETTE"
+    :width 1312
+    :height 768
+    :px-per-cell 32
+    :meters-per-cell 1
+    :bands {:adjacent 1.5 :close 10 :long 30}
+    :zones [
+      {
+        :id "derelict-corvette-z1"
+        :map-id "derelict-corvette"
+        :name "CRYO BAY"
+        :hall false
+        :polygon [
+          {:x 96 :y 96}
+          {:x 448 :y 96}
+          {:x 448 :y 288}
+          {:x 288 :y 288}
+          {:x 288 :y 384}
+          {:x 96 :y 384}
+        ]
+        :revealed true
+        :env nil
+      }
+      {
+        :id "derelict-corvette-z2"
+        :map-id "derelict-corvette"
+        :name "CRAWLWAY"
+        :hall true
+        :polygon [
+          {:x 448 :y 192}
+          {:x 768 :y 192}
+          {:x 768 :y 224}
+          {:x 448 :y 224}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "derelict-corvette-z3"
+        :map-id "derelict-corvette"
+        :name "REACTOR"
+        :hall false
+        :polygon [
+          {:x 768 :y 96}
+          {:x 1056 :y 96}
+          {:x 1056 :y 384}
+          {:x 768 :y 384}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "derelict-corvette-z4"
+        :map-id "derelict-corvette"
+        :name "MAIN DECK"
+        :hall true
+        :polygon [
+          {:x 96 :y 384}
+          {:x 1056 :y 384}
+          {:x 1056 :y 480}
+          {:x 96 :y 480}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "derelict-corvette-z5"
+        :map-id "derelict-corvette"
+        :name "ARMORY"
+        :hall false
+        :polygon [
+          {:x 160 :y 480}
+          {:x 384 :y 480}
+          {:x 384 :y 672}
+          {:x 160 :y 672}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "derelict-corvette-z6"
+        :map-id "derelict-corvette"
+        :name "BREACHED HOLD"
+        :hall false
+        :polygon [
+          {:x 384 :y 480}
+          {:x 800 :y 480}
+          {:x 800 :y 576}
+          {:x 896 :y 672}
+          {:x 384 :y 672}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "derelict-corvette-z7"
+        :map-id "derelict-corvette"
+        :name "COCKPIT"
+        :hall false
+        :polygon [
+          {:x 1056 :y 320}
+          {:x 1248 :y 320}
+          {:x 1248 :y 544}
+          {:x 1056 :y 544}
+        ]
+        :revealed false
+        :env nil
+      }
+    ]
+    :tokens [
+      {
+        :id "derelict-corvette-d1"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> CRYO BAY"
+        :x 192
+        :y 384
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "derelict-corvette-z1"}
+      }
+      {
+        :id "derelict-corvette-d2"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> CRYO BAY"
+        :x 448
+        :y 208
+        :hidden false
+        :locked false
+        :rot 270
+        :door {:state "closed" :zone-id "derelict-corvette-z1"}
+      }
+      {
+        :id "derelict-corvette-d3"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> REACTOR"
+        :x 768
+        :y 208
+        :hidden false
+        :locked false
+        :rot 90
+        :door {:state "closed" :zone-id "derelict-corvette-z3"}
+      }
+      {
+        :id "derelict-corvette-d4"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> REACTOR"
+        :x 912
+        :y 384
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "derelict-corvette-z3"}
+      }
+      {
+        :id "derelict-corvette-d5"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> ARMORY"
+        :x 272
+        :y 480
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "derelict-corvette-z5"}
+      }
+      {
+        :id "derelict-corvette-d6"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.door_double"
+        :glyph "D"
+        :label "DOOR -> BREACHED HOLD"
+        :x 592
+        :y 480
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "derelict-corvette-z6"}
+      }
+      {
+        :id "derelict-corvette-d7"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> COCKPIT"
+        :x 1056
+        :y 432
+        :hidden false
+        :locked false
+        :rot 90
+        :door {:state "closed" :zone-id "derelict-corvette-z7"}
+      }
+      {
+        :id "derelict-corvette-o1"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.locker"
+        :glyph "L"
+        :label "LOCKER"
+        :x 192
+        :y 624
+        :hidden false
+        :locked false
+      }
+      {
+        :id "derelict-corvette-o2"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.console"
+        :glyph "C"
+        :label "CONSOLE"
+        :x 1024
+        :y 128
+        :hidden false
+        :locked false
+      }
+      {
+        :id "derelict-corvette-o3"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "obj.camera"
+        :glyph "C"
+        :label "CAMERA"
+        :x 640
+        :y 432
+        :hidden false
+        :locked false
+      }
+      {
+        :id "derelict-corvette-o4"
+        :map-id "derelict-corvette"
+        :kind "prop"
+        :icon "item.crate"
+        :glyph "C"
+        :label "CRATE"
+        :x 480
+        :y 608
+        :hidden false
+        :locked false
+      }
+    ]
+  }
+  {
+    :id "tethys-colony-outpost"
+    :name "TETHYS COLONY OUTPOST"
+    :width 1088
+    :height 960
+    :px-per-cell 32
+    :meters-per-cell 1
+    :bands {:adjacent 1.5 :close 10 :long 30}
+    :zones [
+      {
+        :id "tethys-colony-outpost-z1"
+        :map-id "tethys-colony-outpost"
+        :name "HUB"
+        :hall false
+        :polygon [
+          {:x 416 :y 352}
+          {:x 672 :y 352}
+          {:x 672 :y 608}
+          {:x 416 :y 608}
+        ]
+        :revealed true
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z2"
+        :map-id "tethys-colony-outpost"
+        :name "NORTH LINK"
+        :hall true
+        :polygon [
+          {:x 512 :y 224}
+          {:x 576 :y 224}
+          {:x 576 :y 352}
+          {:x 512 :y 352}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z3"
+        :map-id "tethys-colony-outpost"
+        :name "LABORATORY"
+        :hall false
+        :polygon [
+          {:x 352 :y 32}
+          {:x 736 :y 32}
+          {:x 736 :y 224}
+          {:x 352 :y 224}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z4"
+        :map-id "tethys-colony-outpost"
+        :name "EAST LINK"
+        :hall true
+        :polygon [
+          {:x 672 :y 448}
+          {:x 800 :y 448}
+          {:x 800 :y 512}
+          {:x 672 :y 512}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z5"
+        :map-id "tethys-colony-outpost"
+        :name "SPECIMEN STORE"
+        :hall false
+        :polygon [
+          {:x 800 :y 320}
+          {:x 1056 :y 320}
+          {:x 1056 :y 640}
+          {:x 800 :y 640}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z6"
+        :map-id "tethys-colony-outpost"
+        :name "SOUTH LINK"
+        :hall true
+        :polygon [
+          {:x 512 :y 608}
+          {:x 576 :y 608}
+          {:x 576 :y 736}
+          {:x 512 :y 736}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z7"
+        :map-id "tethys-colony-outpost"
+        :name "HABITAT"
+        :hall false
+        :polygon [
+          {:x 352 :y 736}
+          {:x 736 :y 736}
+          {:x 736 :y 928}
+          {:x 352 :y 928}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z8"
+        :map-id "tethys-colony-outpost"
+        :name "WEST LINK"
+        :hall true
+        :polygon [
+          {:x 288 :y 448}
+          {:x 416 :y 448}
+          {:x 416 :y 512}
+          {:x 288 :y 512}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z9"
+        :map-id "tethys-colony-outpost"
+        :name "GENERATOR"
+        :hall false
+        :polygon [
+          {:x 32 :y 320}
+          {:x 288 :y 320}
+          {:x 288 :y 640}
+          {:x 32 :y 640}
+        ]
+        :revealed false
+        :env nil
+      }
+      {
+        :id "tethys-colony-outpost-z10"
+        :map-id "tethys-colony-outpost"
+        :name "AIRLOCK"
+        :hall false
+        :polygon [
+          {:x 96 :y 192}
+          {:x 224 :y 192}
+          {:x 224 :y 320}
+          {:x 96 :y 320}
+        ]
+        :revealed false
+        :env nil
+      }
+    ]
+    :tokens [
+      {
+        :id "tethys-colony-outpost-d1"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> LABORATORY"
+        :x 544
+        :y 224
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "tethys-colony-outpost-z3"}
+      }
+      {
+        :id "tethys-colony-outpost-d2"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> SPECIMEN STORE"
+        :x 800
+        :y 480
+        :hidden false
+        :locked false
+        :rot 90
+        :door {:state "closed" :zone-id "tethys-colony-outpost-z5"}
+      }
+      {
+        :id "tethys-colony-outpost-d3"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> HABITAT"
+        :x 544
+        :y 736
+        :hidden false
+        :locked false
+        :rot 180
+        :door {:state "closed" :zone-id "tethys-colony-outpost-z7"}
+      }
+      {
+        :id "tethys-colony-outpost-d4"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.door_slide"
+        :glyph "D"
+        :label "DOOR -> GENERATOR"
+        :x 288
+        :y 480
+        :hidden false
+        :locked false
+        :rot 270
+        :door {:state "closed" :zone-id "tethys-colony-outpost-z9"}
+      }
+      {
+        :id "tethys-colony-outpost-d5"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.door"
+        :glyph "D"
+        :label "DOOR -> AIRLOCK"
+        :x 160
+        :y 320
+        :hidden false
+        :locked false
+        :rot 0
+        :door {:state "closed" :zone-id "tethys-colony-outpost-z10"}
+      }
+      {
+        :id "tethys-colony-outpost-o1"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.console"
+        :glyph "C"
+        :label "CONSOLE"
+        :x 448
+        :y 96
+        :hidden false
+        :locked false
+      }
+      {
+        :id "tethys-colony-outpost-o2"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.table"
+        :glyph "B"
+        :label "BENCH"
+        :x 608
+        :y 128
+        :hidden false
+        :locked false
+      }
+      {
+        :id "tethys-colony-outpost-o3"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.camera"
+        :glyph "C"
+        :label "CAMERA"
+        :x 928
+        :y 368
+        :hidden false
+        :locked false
+      }
+      {
+        :id "tethys-colony-outpost-o4"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.console"
+        :glyph "C"
+        :label "CONSOLE"
+        :x 128
+        :y 480
+        :hidden false
+        :locked false
+      }
+      {
+        :id "tethys-colony-outpost-o5"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.table"
+        :glyph "T"
+        :label "TABLE"
+        :x 544
+        :y 832
+        :hidden false
+        :locked false
+      }
+      {
+        :id "tethys-colony-outpost-o6"
+        :map-id "tethys-colony-outpost"
+        :kind "prop"
+        :icon "obj.locker"
+        :glyph "L"
+        :label "LOCKER"
+        :x 400
+        :y 784
+        :hidden false
+        :locked false
+      }
+    ]
+  }
+]

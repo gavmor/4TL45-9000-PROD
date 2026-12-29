@@ -1,0 +1,186 @@
+(ns atlas.cli
+  "Headless Cosmopolitan APE CLI for 4TL45-9000 (Mothership 1e Ship Terminal).
+   Commands:
+     scenarios                         Run full acceptance scenario catalog
+     validate                          Validate bundled content pack & starter maps
+     roll <formula> [--seed N]         Roll any Mothership dice formula (e.g. 2d10+25, 1d100)
+     check <target> [--adv|--dis] [--seed N]  Roll a d100 stat/save check
+     panic <stress> [--adv|--dis] [--seed N]  Roll a d20 Panic Check + lookup table
+     damage <hp> <max-hp> <wounds> <max-w> <dmg> [--ap N --dr N --anti-armor --type T --seed N]
+     create <class> [name] [--seed N]  Quick-roll a Mothership 1e character
+     demo [--locale en|es]             Print demo USCSS Kestrel room summary & FoW audit"
+  (:require [clojure.string :as str]
+            [atlas.core.dice :as dice]
+            [atlas.core.engine :as engine]
+            [atlas.core.pack :as pack]
+            [atlas.core.rules :as rules]
+            [atlas.core.scenarios :as scenarios]
+            [atlas.core.visibility :as vis]))
+
+(defn- parse-int [s default]
+  (let [t (str/trim (str (or s "")))]
+    (if (str/blank? t)
+      default
+      (let [neg? (str/starts-with? t "-")
+            body (if neg? (subs t 1) t)]
+        (loop [i 0 acc 0]
+          (if (>= i (count body))
+            (if neg? (- acc) acc)
+            (let [ch (nth body i)]
+              (if (and (>= (int ch) (int \0)) (<= (int ch) (int \9)))
+                (recur (inc i) (+ (* 10 acc) (- (int ch) (int \0))))
+                default))))))))
+
+(defn- parse-flags [args]
+  (loop [rem args pos [] opts {}]
+    (if-not (seq rem)
+      {:pos pos :opts opts}
+      (let [a (first rem)]
+        (cond
+          (= "--adv" a)        (recur (rest rem) pos (assoc opts :adv :adv))
+          (= "--dis" a)        (recur (rest rem) pos (assoc opts :adv :dis))
+          (= "--anti-armor" a) (recur (rest rem) pos (assoc opts :anti-armor? true))
+          (str/starts-with? a "--")
+          (recur (drop 2 rem) pos (assoc opts (keyword (subs a 2)) (second rem)))
+          :else
+          (recur (rest rem) (conj pos a) opts))))))
+
+(defn- cmd-scenarios []
+  (let [pk  (pack/load-pack)
+        res (scenarios/run-all pk)
+        ok? (scenarios/report! res)]
+    (when-not ok? (throw (ex-info "Scenario failures detected" {:failures (count (filter (comp not second) res))})))))
+
+(defn- cmd-validate []
+  (let [pk   (pack/load-pack)
+        maps (pack/load-starter-maps)
+        res  (pack/validate-pack pk)]
+    (if (= :ok (first res))
+      (let [s (second res)]
+        (println (str "valid pack: " (:name s) " v" (:version s)
+                      " (" (:classes s) " classes, " (:skills s) " skills, "
+                      (:panic-entries s) " panic, " (:wound-tables s) " wound tables, "
+                      (:death-entries s) " death, " (:weapons s) " weapons, "
+                      (:armor s) " armor, " (:puzzles s) " puzzles, "
+                      (count maps) " starter maps)")))
+      (throw (ex-info (str "Invalid pack: " (pr-str (second res))) {:err (second res)})))))
+
+(defn- cmd-roll [args]
+  (let [{:keys [pos opts]} (parse-flags args)
+        fstr (or (first pos) "1d100")
+        seed (parse-int (:seed opts) 42)
+        adv  (or (:adv opts) :none)
+        f    (dice/parse-formula fstr)]
+    (if-not f
+      (println (str "ERROR: invalid dice formula '" fstr "'"))
+      (let [[res _] (dice/roll-formula-adv f adv (dice/make-rng seed))]
+        (println (str "ROLL " fstr " [" (name adv) "] -> dice=" (pr-str (:dice res)) " total=" (:total res)))))))
+
+(defn- cmd-check [args]
+  (let [{:keys [pos opts]} (parse-flags args)
+        target (parse-int (first pos) 40)
+        seed   (parse-int (:seed opts) 42)
+        adv    (or (:adv opts) :none)
+        [res _] (rules/check target adv (dice/make-rng seed))]
+    (println (str "CHECK target=" target " [" (name adv) "] -> dice=" (pr-str (:dice res))
+                  " kept=" (:kept res) " outcome=" (str/upper-case (name (:outcome res)))))))
+
+(defn- cmd-panic [args]
+  (let [{:keys [pos opts]} (parse-flags args)
+        pk     (pack/load-pack)
+        stress (parse-int (first pos) 6)
+        seed   (parse-int (:seed opts) 42)
+        adv    (or (:adv opts) :none)
+        loc    (if (= "es" (:locale opts)) :es :en)
+        [res _] (rules/panic-check stress adv (dice/make-rng seed))
+        ent    (when (:entry res) (pack/entry-at (get-in pk [:tables :panic]) (:entry res)))]
+    (println (str "PANIC stress=" stress " [" (name adv) "] -> dice=" (pr-str (:dice res))
+                  " kept=" (:kept res)
+                  (if (:held? res)
+                    " HELD"
+                    (str " TRIGGERED #" (:entry res) ": " (pack/pack-text loc (:title ent))
+                         " — " (pack/pack-text loc (:text ent))))))))
+
+(defn- cmd-damage [args]
+  (let [{:keys [pos opts]} (parse-flags args)
+        hp     (parse-int (nth pos 0 nil) 12)
+        max-hp (parse-int (nth pos 1 nil) 12)
+        w      (parse-int (nth pos 2 nil) 0)
+        max-w  (parse-int (nth pos 3 nil) 2)
+        dmg    (parse-int (nth pos 4 nil) 15)
+        ap     (parse-int (:ap opts) 0)
+        dr     (parse-int (:dr opts) 0)
+        seed   (parse-int (:seed opts) 42)
+        body   {:health {:current hp :max max-hp}
+                :wounds {:current w :max max-w}
+                :armor  (when (or (pos? ap) (pos? dr)) {:name "Armor" :ap ap :dr dr :destroyed? false})}
+        [res _] (rules/apply-damage body
+                                    {:amount dmg :anti-armor? (boolean (:anti-armor? opts))
+                                     :cover nil :mode :normal}
+                                    (dice/make-rng seed))]
+    (println (str "DAMAGE hit=" dmg " dr=" (:dr res)
+                  (when (:stopped-by res) (str " STOPPED-BY=" (name (:stopped-by res))))
+                  " to-hp=" (:to-health res)
+                  " hp=" (get-in res [:health :current]) "/" (get-in res [:health :max])
+                  " wounds=" (get-in res [:wounds :current]) "/" (get-in res [:wounds :max])
+                  " wound-rolls=" (pr-str (:wound-rolls res))
+                  (when (some? (:death-save res)) (str " DEATH-SAVE(hidden)=" (:death-save res)))))))
+
+(defn- cmd-create [args]
+  (let [{:keys [pos opts]} (parse-flags args)
+        pk   (pack/load-pack)
+        cls  (or (first pos) "marine")
+        nm   (or (second pos) "Recruit")
+        seed (parse-int (:seed opts) 42)
+        st0  (engine/initial-room pk {:seed seed})
+        res  (engine/step pk st0 {:type :crew/quick-create :class-id cls :name nm :callsign nm})]
+    (if (= :valid (first res))
+      (let [ch (last (:characters (second res)))]
+        (println (str "CREATED " (:name ch) " (" (:class-id ch) ")"))
+        (println (str "  Stats: " (pr-str (:stats ch))))
+        (println (str "  Saves: " (pr-str (:saves ch))))
+        (println (str "  HP: " (get-in ch [:health :current]) "/" (get-in ch [:health :max])
+                      "  Wounds: 0/" (get-in ch [:wounds :max])
+                      "  Stress: 2/20  Credits: " (:credits ch)))
+        (println (str "  Skills: " (str/join ", " (map :name (:skills ch)))))
+        (println (str "  Trinket: " (:trinket ch) " | Patch: " (:patch ch))))
+      (println (str "ERROR: " (:msg (second res)))))))
+
+(defn- cmd-demo [args]
+  (let [{:keys [opts]} (parse-flags args)
+        pk   (pack/load-pack)
+        loc  (if (= "es" (:locale opts)) :es :en)
+        st   (engine/demo-room pk)
+        pvw  (vis/visible-state-for st {:role :player :seat-id "seat-1"})]
+    (println (str (pack/t loc :app/title) " — " (get-in st [:room :name]) " [" (get-in st [:room :code]) "]"))
+    (println (str "  Crew: " (count (:characters st))
+                  " | Deckplan: " (get-in st [:map :name])
+                  " (" (count (:zones st)) " zones, " (count (:zones pvw)) " revealed to players)"))
+    (println (str "  Puzzles: " (count (:puzzles st)) " (player sees: " (count (:puzzles pvw)) ")"
+                  " | Notes: " (count (:notes st)) " (player sees: " (count (:notes pvw)) ")"))))
+
+(defn- print-help []
+  (println "4TL45-9000 CLI (Mothership 1e Ship Terminal — cljn-cosmo APE)")
+  (println "Usage: atlas-cli <command> [args...]")
+  (println "  scenarios                  Run all acceptance scenarios")
+  (println "  validate                   Validate bundled EDN content pack & starter maps")
+  (println "  roll <formula> [--seed N]  Roll a dice formula (e.g. 2d10+25, 1d100)")
+  (println "  check <target> [--adv|--dis] [--seed N]")
+  (println "  panic <stress> [--adv|--dis] [--locale en|es] [--seed N]")
+  (println "  damage <hp> <max-hp> <w> <max-w> <dmg> [--ap N --dr N --anti-armor]")
+  (println "  create <class> [name] [--seed N]")
+  (println "  demo [--locale en|es]"))
+
+(defn -main [& args]
+  (let [cmd  (first args)
+        rest-args (vec (rest args))]
+    (cond
+      (or (nil? cmd) (= "scenarios" cmd)) (cmd-scenarios)
+      (= "validate" cmd)                  (cmd-validate)
+      (= "roll" cmd)                      (cmd-roll rest-args)
+      (= "check" cmd)                     (cmd-check rest-args)
+      (= "panic" cmd)                     (cmd-panic rest-args)
+      (= "damage" cmd)                    (cmd-damage rest-args)
+      (= "create" cmd)                    (cmd-create rest-args)
+      (= "demo" cmd)                      (cmd-demo rest-args)
+      :else                               (print-help))))

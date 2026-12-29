@@ -1,16 +1,124 @@
 name: release
 
-# A pushed version tag (v*) runs the whole of CI on the tagged commit. The image is not published from here: the
-# maintainer builds it from the same tag and pushes it to GHCR as ghcr.io/gixar/4tl45-9000 (:version, :major.minor,
-# :latest), once this run is green (PRD #90). A host that follows the tag (Watchtower, or a cron of
-# `docker compose pull && up -d`) then deploys it; see docs/SELF-HOSTING.md.
+# Thin caller: the cljn-cosmo kit builds both APEs from app.edn
+# (reusable workflow reads :kit/version); smokes and release stay here.
 on:
   push:
-    tags: ["v*"]
+    branches: [main, cljn-cosmo]
+  pull_request:
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
+  build:
+    uses: gavmor/cljn-cosmo/.github/workflows/build-app.yml@v0.4.12
+    with:
+      artifact-name: atlas-9000-apes
+      test-command: |
+        "$JANK_BIN" --module-path src:test:$KIT_DIR/src run-main atlas.core-test
+        "$JANK_BIN" --module-path src:test:$KIT_DIR/src run-main atlas.studio-views-test
+
+  smoke-linux:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: atlas-9000-apes, path: target }
+      - name: Install GUI smoke deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libx11-6 libxi6 libxcursor1 libgl1
+      - name: Smoke test (CLI + GUI + bare-dir regression)
+        run: |
+          chmod +x target/atlas-cli.com target/atlas-studio.com
+          ./target/atlas-cli.com validate | tee /tmp/v.out
+          grep -q "valid pack:" /tmp/v.out
+          ./target/atlas-cli.com scenarios | tee /tmp/s.out
+          grep -q "18/18 passed" /tmp/s.out
+          ./target/atlas-cli.com check 45 --seed 42 | grep -q "CHECK"
+          ./target/atlas-cli.com create marine "Sgt. Hale" --seed 42 | grep -q "CREATED"
+          ATLAS_DEBUG=1 KIT_SMOKE_COMBO=1 JANK_GUI_FRAMES=60 timeout 120 xvfb-run -a \
+            -s "-screen 0 1280x800x24" ./target/atlas-studio.com | tee /tmp/gui.out
+          grep -qE "gui: [0-9]+ frames" /tmp/gui.out
+          # Bare-dir regression: single binary alone (resources bundled in /zip/)
+          d=$(mktemp -d)
+          cp target/atlas-studio.com "$d/"
+          (cd "$d" && ATLAS_DEBUG=1 JANK_GUI_FRAMES=30 timeout 60 xvfb-run -a \
+            -s "-screen 0 1280x800x24" ./atlas-studio.com) 2>&1 | tee /tmp/gui-bare.out
+          grep -qE "gui: [0-9]+ frames" /tmp/gui-bare.out
+          rm -rf "$d"
+          head -c 6 target/atlas-cli.com | grep -q MZqFpD
+          head -c 6 target/atlas-studio.com | grep -q MZqFpD
+
+  smoke-macos:
+    needs: build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: atlas-9000-apes, path: target }
+      - name: macOS smoke (CLI + studio GUI)
+        run: |
+          chmod +x target/atlas-cli.com target/atlas-studio.com
+          sh -c './target/atlas-cli.com validate' | grep -q "valid pack:"
+          sh -c './target/atlas-cli.com scenarios' | grep -q "18/18 passed"
+          KIT_SMOKE_COMBO=1 JANK_GUI_FRAMES=60 perl -e 'alarm 120; exec @ARGV' sh -c ./target/atlas-studio.com | tee /tmp/gui.out
+          grep -qE "gui: [0-9]+ frames" /tmp/gui.out
+
+  smoke-windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: atlas-9000-apes, path: target }
+      - name: Mesa llvmpipe
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/pal1000/mesa-dist-win/releases/download/24.3.4/mesa3d-24.3.4-release-msvc.7z -OutFile mesa.7z
+          7z x mesa.7z -omesa | Out-Null
+          Copy-Item mesa\x64\*.dll target\
+      - name: Windows smoke (CLI + studio GUI)
+        shell: pwsh
+        run: |
+          $v = & .\target\atlas-cli.com validate
+          if (($v -join "`n") -notmatch "valid pack:") { throw "validate failed" }
+          $s = & .\target\atlas-cli.com scenarios
+          if (($s -join "`n") -notmatch "18/18 passed") { throw "scenarios failed" }
+          $env:JANK_GUI_FRAMES = "60"
+          $env:KIT_SMOKE_COMBO = "1"
+          $env:GALLIUM_DRIVER = "llvmpipe"
+          $p = Start-Process -FilePath .\target\atlas-studio.com -PassThru -NoNewWindow -RedirectStandardOutput gui.out
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "timed out" }
+          Get-Content gui.out
+          if ($p.ExitCode -ne 0) { throw "exit $($p.ExitCode)" }
+          if ((Get-Content gui.out -Raw) -notmatch "gui: [0-9]+ frames") { throw "no frame report" }
+
+  release:
+    needs: [smoke-linux, smoke-macos, smoke-windows]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: atlas-9000-apes, path: target }
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="main-${GITHUB_SHA::7}"
+          cd target
+          sha256sum atlas-cli.com atlas-studio.com > SHA256SUMS
+          notes="4TL45-9000 APE binaries from ${GITHUB_SHA}, built by cljn-cosmo v0.4.12 from app.edn."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" atlas-cli.com atlas-studio.com SHA256SUMS --clobber
+          else
+            gh release create "$tag" atlas-cli.com atlas-studio.com SHA256SUMS --title "$tag" --notes "$notes" --target "$GITHUB_SHA"
+          fi

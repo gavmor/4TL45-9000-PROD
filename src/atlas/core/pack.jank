@@ -1,0 +1,139 @@
+(ns atlas.core.pack
+  "Content pack, starter deckplans, and EN/ES localization loader.
+   Loads static EDN data from `/zip/atlas/*.edn` (APE bundle) or
+   `resources/atlas/*.edn` (host-jank dev/test) via `kit.resource`."
+  (:require [clojure.string :as str]
+            [kit.resource :as kres]
+            [kit.result :as r]))
+
+(def ^:private pack-cache (atom nil))
+(def ^:private maps-cache (atom nil))
+(def ^:private i18n-cache (atom nil))
+
+(defn load-pack
+  "Loads and caches the bundled `4TL45-9000 originals` content pack."
+  []
+  (or @pack-cache
+      (let [p (kres/read-edn! "atlas/pack.edn")]
+        (reset! pack-cache p)
+        p)))
+
+(defn load-starter-maps
+  "Loads and caches the 4 bundled starter deckplans."
+  []
+  (or @maps-cache
+      (let [ms (kres/read-edn! "atlas/starter-maps.edn")]
+        (reset! maps-cache ms)
+        ms)))
+
+(defn load-i18n
+  "Loads and caches the EN/ES UI copy dictionary."
+  []
+  (or @i18n-cache
+      (let [d (kres/read-edn! "atlas/i18n.edn")]
+        (reset! i18n-cache d)
+        d)))
+
+(defn t
+  "Translates UI key `k` for `locale` (`:en` or `:es`), falling back to `:en` or `(name k)`."
+  [locale k]
+  (let [dict (load-i18n)
+        loc  (if (= :es locale) :es :en)]
+    (or (get-in dict [loc k])
+        (get-in dict [:en k])
+        (if (keyword? k) (name k) (str k)))))
+
+(defn pack-text
+  "Extracts localized text from a pack `{:en \"...\" :es \"...\"}` map or plain string."
+  [locale x]
+  (cond
+    (string? x) x
+    (map? x)    (or (when (= :es locale) (:es x))
+                    (:en x)
+                    (:es x)
+                    "")
+    :else       ""))
+
+(defn tables-of
+  "PRD #91: returns the pack's tables, or `{}` when `:book-tables?` is enabled
+   (room plays the book's own tables and shows entry number + book page only)."
+  [pack settings]
+  (if (:book-tables? settings)
+    {}
+    (or (:tables pack) {})))
+
+(defn entry-at
+  "Finds the table entry covering roll `n` (`:from <= n <= :to`), or nil."
+  [entries n]
+  (when (and (sequential? entries) (number? n))
+    (let [nv (long n)]
+      (first (filter (fn [e]
+                       (and (<= (long (:from e)) nv)
+                            (<= nv (long (:to e)))))
+                     entries)))))
+
+(defn class-by-id [pack id]
+  (let [target (if (keyword? id) (name id) (str id))]
+    (first (filter #(= target (str (:id %))) (:classes pack)))))
+
+(defn skill-by-id [pack id]
+  (let [target (if (keyword? id) (name id) (str id))]
+    (first (filter #(= target (str (:id %))) (:skills pack)))))
+
+(defn weapon-by-id [pack id]
+  (let [target (if (keyword? id) (name id) (str id))]
+    (first (filter #(= target (str (:id %))) (get-in pack [:catalog :weapons])))))
+
+(defn armor-by-id [pack id]
+  (let [target (if (keyword? id) (name id) (str id))]
+    (first (filter #(= target (str (:id %))) (get-in pack [:catalog :armor])))))
+
+(defn cover-by-id [pack id]
+  (let [target (if (keyword? id) (name id) (str id))]
+    (first (filter #(= target (str (:id %))) (:cover-presets pack)))))
+
+(defn event-preset-by-key [pack k]
+  (let [target (if (keyword? k) (name k) (str k))]
+    (first (filter #(= target (str (:template-key %))) (:event-presets pack)))))
+
+(defn starter-map-by-id [id]
+  (let [target (if (keyword? id) (name id) (str id))]
+    (first (filter #(= target (str (:id %))) (load-starter-maps)))))
+
+(defn book-page
+  "Returns the Player's Survival Guide page ref for `table-kw` if present."
+  [pack table-kw]
+  (get-in pack [:book :pages table-kw]))
+
+(defn validate-pack
+  "Validates a loaded content pack map. Returns `[:ok summary]` or `[:err {:code ... :errors [...]}]`."
+  [pack]
+  (let [errs (cond-> []
+               (not (map? pack))
+               (conj "Pack must be a map")
+
+               (or (not (string? (:id pack))) (str/blank? (:id pack)))
+               (conj "Missing :id")
+
+               (not (pos? (count (:classes pack))))
+               (conj "Pack must define at least 1 class")
+
+               (not (pos? (count (:skills pack))))
+               (conj "Pack must define skills")
+
+               (not (map? (:range-bands pack)))
+               (conj "Missing :range-bands"))]
+    (if (seq errs)
+      (r/err :invalid-pack :pack (str/join "; " errs))
+      (r/ok {:id            (:id pack)
+             :name          (:name pack)
+             :version       (:version pack)
+             :classes       (count (:classes pack))
+             :skills        (count (:skills pack))
+             :panic-entries (count (get-in pack [:tables :panic]))
+             :wound-tables  (count (get-in pack [:tables :wounds]))
+             :death-entries (count (get-in pack [:tables :death]))
+             :weapons       (count (get-in pack [:catalog :weapons]))
+             :armor         (count (get-in pack [:catalog :armor]))
+             :event-presets (count (:event-presets pack))
+             :puzzles       (count (:puzzles pack))}))))

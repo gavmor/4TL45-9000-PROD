@@ -1,0 +1,299 @@
+(ns atlas.core.scenarios
+  "Single-source `kit.scenarios` acceptance catalog for 4TL45-9000.
+   Executed identically by both `atlas.core-test` and `atlas-cli scenarios`
+   so CLI smoke checks and host unit tests never drift."
+  (:require [kit.scenarios :as scenarios]
+            [atlas.core.command :as cmdline]
+            [atlas.core.dice :as dice]
+            [atlas.core.engine :as engine]
+            [atlas.core.pack :as pack]
+            [atlas.core.puzzles :as puz]
+            [atlas.core.rules :as rules]
+            [atlas.core.visibility :as vis]))
+
+(defn- seeded-demo [pk script]
+  (let [r (engine/demo-room pk)]
+    (if script
+      (assoc r :rng (dice/make-rng 42 script))
+      r)))
+
+(def catalog
+  [;; 1. Rules: d100 check criticals, doubles, and 90-99 auto-fail
+   {:name "rules/d100-check-crit-and-90-ceiling"
+    :context :room
+    :init (fn [pk] (seeded-demo pk [0 0  9 9  4 4  9 1]))
+    :cmds [{:type :roll/check :character-id "ch-1" :kind :stat :key :combat}
+           {:type :roll/check :character-id "ch-1" :kind :stat :key :combat}
+           {:type :roll/check :character-id "ch-1" :kind :stat :key :combat}
+           {:type :roll/check :character-id "ch-1" :kind :stat :key :combat}]
+    :expect (fn [s]
+              (let [outs (mapv :outcome (:rolls s))]
+                (and (= :crit-success (nth outs 0))
+                     (= :crit-failure (nth outs 1))
+                     (= :failure (nth outs 3)) ;; 91 fails even if target > 90; 91 isn't double -> failure
+                     (= :crit-success (rules/judge 0 1))
+                     (= :crit-failure (rules/judge 99 150))
+                     (= :failure (rules/judge 91 120))
+                     (= :crit-failure (rules/judge 99 120))
+                     (= :crit-success (rules/judge 22 40))
+                     (= :crit-failure (rules/judge 55 40)))))}
+
+   ;; 2. Rules: [+] advantage keeps higher outcome rank (00 beats 15; 22 beats 10)
+   {:name "rules/advantage-keeps-outcome-rank"
+    :context :room
+    :init (fn [pk] (seeded-demo pk [1 0  2 2]))
+    :cmds [{:type :roll/check :character-id "ch-1" :kind :stat :key :combat :advantage :adv}]
+    :expect (fn [s]
+              (let [r (first (:rolls s))]
+                (and (= [10 22] (:dice r))
+                     (= 22 (:kept r))
+                     (= :crit-success (:outcome r)))))}
+
+   ;; 3. Rules: failure adds +1 Stress; crit failure queues Panic prompt
+   {:name "rules/crit-failure-raises-stress-and-panic-prompt"
+    :context :room
+    :init (fn [pk] (seeded-demo pk [9 9]))
+    :cmds [{:type :roll/check :character-id "ch-1" :kind :stat :key :strength}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                (and (= 3 (get-in ch [:stress :current]))
+                     (some #(= :panic (:kind %)) (:prompts s)))))}
+
+   ;; 4. Rules: Stress cap at 20 raises stress-overflow prompt; Confirm lowers stat/save
+   {:name "rules/stress-cap-20-and-overflow-prompt"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:type :crew/adjust-stress :character-id "ch-1" :amount 21}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))
+                    pr (first (filter #(= :stress-overflow (:kind %)) (:prompts s)))]
+                (and (= 20 (get-in ch [:stress :current]))
+                     (some? pr)
+                     (= 3 (get-in pr [:payload :amount])))))}
+
+   ;; 5. Rules: Rest Save relieves ones digit down to minStress, never below
+   {:name "rules/rest-save-relieves-ones-digit-respecting-min"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [0 7])
+                       (assoc-in [:characters 0 :stress] {:current 6 :min 2})))
+    :cmds [{:type :roll/rest :character-id "ch-1"}]
+    :expect (fn [s]
+              (= 2 (get-in (first (:characters s)) [:stress :current])))}
+
+   ;; 6. Rules: Panic Check holds on d20 > Stress, triggers table entry on d20 <= Stress
+   {:name "rules/panic-check-hold-vs-trigger"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [14 4])
+                       (assoc-in [:characters 0 :stress] {:current 10 :min 2})))
+    :cmds [{:type :roll/panic :character-id "ch-1"}
+           {:type :roll/panic :character-id "ch-1"}]
+    :expect (fn [s]
+              (let [[r1 r2] (:rolls s)]
+                (and (= :success (:outcome r1))   ;; 15 > 10 holds
+                     (= :failure (:outcome r2))   ;; 5 <= 10 panics
+                     (= 5 (get-in r2 [:table-ref :entry]))
+                     (some #(= :panic (:kind %)) (:prompts s)))))}
+
+   ;; 7. Rules: Damage DR + Cover + Armor AP stops small hit, anti-armor shreds armor
+   {:name "rules/damage-pipeline-armor-and-anti-armor"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [3 4 5])
+                       (assoc-in [:characters 0 :armor] {:name "Hazmat" :ap 10 :dr 2 :destroyed? false})
+                       (assoc-in [:characters 0 :health] {:current 12 :max 12})
+                       (assoc-in [:characters 0 :wounds] {:current 0 :max 3})))
+    :cmds [{:type :damage/apply :character-id "ch-1" :amount 10 :wound-type :blunt}
+           {:type :damage/apply :character-id "ch-1" :amount 10 :wound-type :gunshot :anti-armor? true}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                (and (:destroyed? (:armor ch))
+                     ;; First hit: 10 - 2 DR = 8 < 10 AP -> stopped!
+                     ;; Second hit (anti-armor): 10 - 2 DR = 8 to HP -> 12 - 8 = 4 HP
+                     (= 4 (get-in ch [:health :current])))))}
+
+   ;; 8. Rules: Wound carryover loop & hidden Death Save at max wounds
+   {:name "rules/damage-wound-carryover-and-hidden-death-save"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [1 2 3 7])
+                       (assoc-in [:characters 0 :armor] nil)
+                       (assoc-in [:characters 0 :health] {:current 10 :max 10})
+                       (assoc-in [:characters 0 :wounds] {:current 0 :max 3})))
+    :cmds [{:type :damage/apply :character-id "ch-1" :amount 35 :wound-type :gore}]
+    :expect (fn [s]
+              (let [ch  (first (:characters s))
+                    ds  (first (:death-saves s))
+                    pvw (vis/visible-state-for s {:role :player :seat-id "seat-1"})]
+                (and (= 3 (get-in ch [:wounds :current]))
+                     (= :dying (:status ch))
+                     (some? ds)
+                     (false? (:revealed? ds))
+                     ;; Fog of war: unrevealed death save MUST NOT leak to player!
+                     (empty? (:death-saves pvw)))))}
+
+   ;; 9. Rules: Book Tables mode suppresses pack effect text & keeps entry number
+   {:name "rules/book-tables-mode"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [4])
+                       (assoc-in [:characters 0 :stress] {:current 10 :min 2})))
+    :cmds [{:type :room/settings :book-tables? true}
+           {:type :roll/panic :character-id "ch-1"}]
+    :expect (fn [s]
+              (let [pr (first (filter #(= :panic (:kind %)) (:prompts s)))]
+                (and (true? (get-in s [:room :settings :book-tables?]))
+                     (some? pr)
+                     (empty? (get-in pr [:payload :effects]))
+                     (= 5 (get-in pr [:payload :entry])))))}
+
+   ;; 10. Encounter: Next Round applies bleeding (bypass) and counts down death-save-in
+   {:name "encounter/bleeding-and-death-save-countdown"
+    :context :room
+    :init (fn [pk] (-> (seeded-demo pk [6])
+                       (assoc-in [:characters 0 :armor] {:name "Armor" :ap 20 :dr 5 :destroyed? false})
+                       (assoc-in [:characters 0 :health] {:current 10 :max 10})
+                       (assoc-in [:characters 0 :bleeding] 3)
+                       (assoc-in [:characters 0 :death-save-in] 2)))
+    :cmds [{:type :encounter/start}
+           {:type :encounter/next-round}
+           {:type :encounter/next-round}]
+    :expect (fn [s]
+              (let [ch (first (:characters s))]
+                (and (= 3 (get-in s [:encounter :round]))
+                     (= 4 (get-in ch [:health :current])) ;; bypasses armor DR/AP: 10 - 3 - 3
+                     (nil? (:death-save-in ch))
+                     (= :dying (:status ch))
+                     (pos? (count (:death-saves s))))))}
+
+   ;; 11. Crew: 9-step Creation Wizard commits valid character
+   {:name "crew/wizard-creation-and-sheet-lock"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:type :wizard/start :name "Lt. Vance" :callsign "VANCE" :class-id "scientist"}
+           {:type :wizard/update :picks [:intellect] :forgo-loadout? true}
+           {:type :wizard/commit}
+           {:type :room/settings :sheet-lock? true}
+           {:cmd {:type :crew/toggle-skill :character-id "ch-1" :skill-id "botany" :warden? false}
+            :expect-invalid? true
+            :expect-code :sheet/locked}]
+    :expect (fn [s]
+              (let [v (first (filter #(= "Lt. Vance" (:name %)) (:characters s)))]
+                (and (some? v)
+                     (= "scientist" (:class-id v))
+                     (= :forgone (:loadout v))
+                     (>= (:credits v) 200))))}
+
+   ;; 12. Map & Fog of War: Door open reveals target zone; Players See strips hidden zones & notes
+   {:name "map/door-reveal-and-fog-of-war-isolation"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:type :map/toggle-door :token-id "kestrel-freighter-d2" :state :open}]
+    :expect (fn [s]
+              (let [cq  (first (filter #(= "CREW QUARTERS" (:name %)) (:zones s)))
+                    pvw (vis/visible-state-for s {:role :player :seat-id "seat-1"})]
+                (and (true? (:revealed? cq))
+                     (= 2 (count (:zones pvw))) ;; AIRLOCK + CREW QUARTERS only
+                     (empty? (:notes pvw))
+                     (empty? (:puzzles pvw))
+                     (empty? (:saves pvw))
+                     (every? #(nil? (get-in % [:door :zone-id])) (:tokens pvw)))))}
+
+   ;; 13. Map: Range bands in metres
+   {:name "map/range-band-math"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds []
+    :expect (fn [s]
+              (let [m (:map s)
+                    b (:bands m)]
+                (and (= :adjacent (rules/range-band (rules/meters-between m {:x 0 :y 0} {:x 32 :y 0}) b))
+                     (= :close    (rules/range-band (rules/meters-between m {:x 0 :y 0} {:x 160 :y 0}) b))
+                     (= :long     (rules/range-band (rules/meters-between m {:x 0 :y 0} {:x 640 :y 0}) b))
+                     (= :extreme  (rules/range-band (rules/meters-between m {:x 0 :y 0} {:x 1280 :y 0}) b)))))}
+
+   ;; 14. Puzzles: KEYPAD arm, wrong try feedback, hint, solve + fog-of-war hides secret
+   {:name "puzzles/keypad-lifecycle-and-secret-hiding"
+    :context :room
+    :init (fn [pk] (seeded-demo pk [1 2 3 4]))
+    :cmds [{:type :puzzle/arm :puzzle-id "puz-1" :solver-seat-id "seat-1" :fresh? true}]
+    :expect (fn [s]
+              (let [run  (first (:puzzle-runs s))
+                    code (get-in run [:secret :code])
+                    pvw  (vis/visible-state-for s {:role :player :seat-id "seat-1"})
+                    prun (first (:puzzle-runs pvw))
+                    r2   (puz/judge-move run code 2000)]
+                (and (= 4 (count code))
+                     (nil? (:secret prun))
+                     (= :ok (first r2))
+                     (= :solved (:result (second r2))))))}
+
+   ;; 15. Puzzles: WIRES ordered cut & DIALS feel-dial bands
+   {:name "puzzles/wires-and-dials-mechanics"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds []
+    :expect (fn [s]
+              (let [d-tpl {:id "d1" :name "VALVE" :type :dials :attempts 4 :lockout :fail :time-ms nil :hints 1
+                           :dials {:dials [{:target 20 :tolerance 5} {:target 80 :tolerance 5}]}}
+                    [drun _] (puz/deal-puzzle d-tpl {:run-id "dr1" :solver-seat-id "seat-1" :now-ms 0} (dice/make-rng 1))
+                    [_ d1]   (puz/feel-dial drun 0 22 1000)
+                    [_ d2]   (puz/judge-move d1 "22,80" 2000)]
+                (and (= :set (:band (first (:turned d1))))
+                     (= :solved (:result d2)))))}
+
+   ;; 16. Command line: Warden /roll, /stress, /reveal work end-to-end
+   {:name "command/warden-slash-commands"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:type :command/exec :line "/roll 2d10+5 hidden"}
+           {:type :command/exec :line "/stress hale +3"}
+           {:type :command/exec :line "/reveal galley"}]
+    :expect (fn [s]
+              (let [pvw (vis/visible-state-for s {:role :player :seat-id "seat-1"})
+                    gal (first (filter #(= "GALLEY" (:name %)) (:zones s)))]
+                (and (= 1 (count (:rolls s)))
+                     (= :warden (:visibility (first (:rolls s))))
+                     (empty? (:rolls pvw)) ;; hidden roll stays Warden-only
+                     (= 5 (get-in (first (:characters s)) [:stress :current]))
+                     (true? (:revealed? gal)))))}
+
+   ;; 17. Safety: X-Card is strictly anonymous & Check-In tallies stay Warden-only
+   {:name "safety/anonymous-xcard-and-hidden-checkin-tally"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:type :safety/signal :kind :x :note "Fade to black"}
+           {:type :safety/checkin :action :open}
+           {:type :safety/checkin :action :vote :level :amber}]
+    :expect (fn [s]
+              (let [sig (first (get-in s [:safety :signals]))
+                    pvw (vis/visible-state-for s {:role :player :seat-id "seat-1"})]
+                (and (not (contains? sig :seat-id))
+                     (not (contains? sig :actor-id))
+                     (= 1 (get-in s [:safety :checkin :amber]))
+                     ;; Players see check-in is open, never the tally
+                     (= 0 (get-in pvw [:safety :checkin :amber])))))}
+
+   ;; 18. Save Points & Replay: mark save, mutate state, restore brings state back cleanly
+   {:name "replay/save-point-and-restore"
+    :context :room
+    :init (fn [pk] (seeded-demo pk nil))
+    :cmds [{:type :save/mark :name "Before Breach"}
+           {:type :crew/adjust-stress :character-id "ch-1" :amount 10}
+           {:type :event/fire :template-key "hull-breach"}
+           {:type :save/restore :save-id "save-41"}]
+    :expect (fn [s]
+              (and (= 2 (get-in (first (:characters s)) [:stress :current]))
+                   (pos? (count (:history s)))))}])
+
+(defn run-all
+  "Runs the entire 4TL45-9000 acceptance catalog against `pack`."
+  [pk]
+  (scenarios/run-all pk {:room engine/step} catalog))
+
+(def failures scenarios/failures)
+
+(defn report!
+  "Prints ok/FAIL lines and returns true iff all scenarios passed."
+  [results]
+  (let [ok? (scenarios/report! results)
+        n   (count results)
+        p   (count (filter second results))]
+    (println (str "4TL45-9000 scenarios: " p "/" n " passed"))
+    ok?))

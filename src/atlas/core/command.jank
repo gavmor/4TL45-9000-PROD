@@ -1,0 +1,228 @@
+(ns atlas.core.command
+  "Warden '/' command line parser & autocomplete (ROL-08, PRD #67):
+     /roll <formula> [hidden|open]
+     /dmg <who|all> [amount|formula] [blunt|bleeding|gunshot|fire|gore]
+     /panic <who|all>
+     /demand <who|all> [strength|speed|intellect|combat|sanity|fear|body|rest]
+     /stress <who|all> <+-N>
+     /reveal <zone|all>
+     /hide <zone|all>"
+  (:require [clojure.string :as str]
+            [atlas.core.dice :as dice]))
+
+(def command-names ["roll" "dmg" "panic" "demand" "stress" "reveal" "hide"])
+(def demand-keys   ["strength" "speed" "intellect" "combat" "sanity" "fear" "body" "rest"])
+(def wound-names   ["blunt" "bleeding" "gunshot" "fire" "gore"])
+
+(defn- split-words [text]
+  (let [t (str/trim (str/lower-case (str (or text ""))))]
+    (if (str/blank? t) [] (vec (str/split t #"\s+")))))
+
+(defn- in-play-crew [state]
+  (let [seat-names (into {} (map (fn [s] [(:id s) (:display-name s)]) (:seats state)))]
+    (vec (keep (fn [c]
+                 (when (and (not (contains? #{:dead :retired :creating} (:status c))))
+                   {:char c :callsign (get seat-names (:seat-id c) "")}))
+               (:characters state)))))
+
+(defn- answers-for [{:keys [char callsign]}]
+  (vec (concat (split-words (:name char))
+               [(apply str (split-words callsign))])))
+
+(defn- match-who [state w]
+  (cond
+    (str/blank? (str (or w "")))
+    {:error :missing}
+
+    (= "all" w)
+    :all
+
+    :else
+    (let [crew  (in-play-crew state)
+          all   (filterv (fn [x] (some #(str/starts-with? % w) (answers-for x))) crew)
+          exact (filterv (fn [x] (some #(= % w) (answers-for x))) all)
+          hits  (if (= 1 (count exact)) exact all)]
+      (cond
+        (= 1 (count hits)) [(:id (:char (first hits)))]
+        (pos? (count hits)) {:error :two-match :word w}
+        :else {:error :no-one :word w}))))
+
+(defn- match-zones [state typed-words]
+  (let [fits? (fn [zname]
+                (let [zw (split-words zname)]
+                  (loop [i 0 rem zw]
+                    (cond
+                      (>= i (count typed-words)) true
+                      (empty? rem) false
+                      (str/starts-with? (first rem) (nth typed-words i))
+                      (recur (inc i) (rest rem))
+                      :else (recur i (rest rem))))))
+        joined (str/join " " typed-words)
+        exact  (filterv #(= joined (str/join " " (split-words (:name %)))) (:zones state))]
+    (if (seq exact)
+      exact
+      (filterv #(fits? (:name %)) (:zones state)))))
+
+(defn- parse-signed-int [s]
+  (when (and (string? s) (pos? (count s)))
+    (let [neg? (str/starts-with? s "-")
+          pos-p? (str/starts-with? s "+")
+          body (if (or neg? pos-p?) (subs s 1) s)]
+      (when (and (pos? (count body)) (<= (count body) 3))
+        (loop [i 0 acc 0]
+          (if (>= i (count body))
+            (if neg? (- acc) acc)
+            (let [ch (nth body i)]
+              (when (and (>= (int ch) (int \0)) (<= (int ch) (int \9)))
+                (recur (inc i) (+ (* 10 acc) (- (int ch) (int \0))))))))))))
+
+(defn parse-command
+  "Parses a Warden command line against RoomState `state`.
+   Returns `{:t :roll|:dmg|:panic|:demand|:stress|:reveal ...}` or `{:error :kw :word ...}`."
+  [line state]
+  (let [ws   (split-words line)
+        head (first ws)
+        args (vec (rest ws))
+        cname (if (and head (str/starts-with? head "/")) (subs head 1) (or head ""))]
+    (cond
+      (= "roll" cname)
+      (let [[formula vis extra] args]
+        (cond
+          (nil? formula) {:error :missing}
+          (nil? (dice/parse-formula formula)) {:error :bad-formula :word formula}
+          (or (some? extra) (and (some? vis) (not= "hidden" vis) (not= "open" vis)))
+          {:error :too-many :word (or extra vis)}
+          :else (cond-> {:t :roll :formula formula}
+                  (some? vis) (assoc :hidden? (= "hidden" vis)))))
+
+      (= "dmg" cname)
+      (let [who (match-who state (first args))]
+        (if (and (map? who) (:error who))
+          who
+          (let [[_ n wtype extra] args
+                ids (if (= :all who) (mapv #(:id (:char %)) (in-play-crew state)) who)
+                wound-set (set wound-names)]
+            (cond
+              (some? extra) {:error :too-many :word extra}
+              (and (some? wtype) (not (contains? wound-set wtype))) {:error :bad-type :word wtype}
+              (and (some? n) (nil? wtype) (contains? wound-set n))
+              {:t :dmg :ids ids :wound-type (keyword n)}
+              (nil? n)
+              (cond-> {:t :dmg :ids ids} wtype (assoc :wound-type (keyword wtype)))
+              :else
+              (if-let [amt (parse-signed-int n)]
+                (if (and (>= amt 0) (<= amt 999))
+                  (cond-> {:t :dmg :ids ids :amount amt} wtype (assoc :wound-type (keyword wtype)))
+                  {:error :bad-amount :word n})
+                (if (dice/parse-formula n)
+                  (cond-> {:t :dmg :ids ids :formula n} wtype (assoc :wound-type (keyword wtype)))
+                  {:error :bad-amount :word n}))))))
+
+      (= "panic" cname)
+      (let [who (match-who state (first args))]
+        (cond
+          (some? (second args)) {:error :too-many :word (second args)}
+          (and (map? who) (:error who)) who
+          :else {:t :panic :ids who}))
+
+      (= "demand" cname)
+      (let [who (match-who state (first args))]
+        (if (and (map? who) (:error who))
+          who
+          (let [[_ k extra] args]
+            (cond
+              (some? extra) {:error :too-many :word extra}
+              (nil? k) {:t :demand :ids who}
+              (contains? (set demand-keys) k) {:t :demand :ids who :key (keyword k)}
+              :else {:error :bad-key :word k}))))
+
+      (= "stress" cname)
+      (let [who (match-who state (first args))]
+        (if (and (map? who) (:error who))
+          who
+          (let [[_ n extra] args
+                ids (if (= :all who) (mapv #(:id (:char %)) (in-play-crew state)) who)]
+            (cond
+              (some? extra) {:error :too-many :word extra}
+              (nil? n) {:error :missing}
+              :else
+              (let [amt (parse-signed-int n)]
+                (if (and (some? amt) (not (zero? amt)) (<= (abs amt) 20))
+                  {:t :stress :ids ids :amount amt}
+                  {:error :bad-amount :word n}))))))
+
+      (or (= "reveal" cname) (= "hide" cname))
+      (if (empty? args)
+        {:error :missing}
+        (let [zs (if (= "all" (str/join " " args))
+                   (vec (:zones state))
+                   (match-zones state args))]
+          (if (seq zs)
+            {:t :reveal :zone-ids (mapv :id zs) :revealed? (= "reveal" cname)}
+            {:error :no-zone :word (str/join " " args)})))
+
+      :else
+      {:error :unknown :word head})))
+
+(defn suggest
+  "Returns command-line completion suggestions `[{:line :kind :value} ...]` for `line`."
+  [line state]
+  (if-not (and (string? line) (str/starts-with? line "/"))
+    []
+    (let [body   (subs line 1)
+          parts  (str/split body #" " -1)
+          typing (str/lower-case (or (last parts) ""))
+          before (str "/" (str/join " " (butlast parts)) (if (> (count parts) 1) " " ""))]
+      (if (= 1 (count parts))
+        (vec (keep (fn [c]
+                     (when (str/starts-with? c typing)
+                       {:line (str "/" c " ") :kind :command :value c}))
+                   command-names))
+        (let [cname (str/lower-case (first parts))
+              args  (vec (rest parts))
+              at    (dec (count args))
+              people-fn (fn []
+                          (vec (concat
+                                (when (str/starts-with? "all" typing)
+                                  [{:line (str before "all ") :kind :all :value "all"}])
+                                (keep (fn [{:keys [char] :as x}]
+                                        (when (some #(str/starts-with? % typing) (answers-for x))
+                                          (let [tok (or (last (split-words (:name char))) (:id char))]
+                                            {:line (str before tok " ") :kind :who :value (:id char)})))
+                                      (in-play-crew state)))))]
+          (cond
+            (and (= "roll" cname) (= 1 at))
+            (vec (keep (fn [v] (when (str/starts-with? v typing) {:line (str before v " ") :kind :visibility :value v}))
+                       ["hidden" "open"]))
+
+            (and (= "dmg" cname) (= 0 at))
+            (people-fn)
+
+            (and (= "dmg" cname) (= 2 at))
+            (vec (keep (fn [w] (when (str/starts-with? w typing) {:line (str before w " ") :kind :type :value w}))
+                       wound-names))
+
+            (and (contains? #{"panic" "stress"} cname) (= 0 at))
+            (people-fn)
+
+            (and (= "demand" cname) (= 0 at))
+            (people-fn)
+
+            (and (= "demand" cname) (= 1 at))
+            (vec (keep (fn [k] (when (str/starts-with? k typing) {:line (str before k " ") :kind :key :value k}))
+                       demand-keys))
+
+            (or (= "reveal" cname) (= "hide" cname))
+            (let [typed (split-words (str/join " " args))
+                  start (str "/" cname " ")
+                  want? (= "reveal" cname)
+                  zs    (if (seq typed) (match-zones state typed) (:zones state))]
+              (vec (concat
+                    (when (str/starts-with? "all" (str/lower-case (str/join " " args)))
+                      [{:line (str start "all ") :kind :all :value "all"}])
+                    (keep (fn [z]
+                            (when (not= (boolean (:revealed? z)) want?)
+                              {:line (str start (str/lower-case (:name z)) " ") :kind :zone :value (:id z)}))
+                          zs))))
+
+            :else []))))))

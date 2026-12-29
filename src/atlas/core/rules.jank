@@ -1,0 +1,593 @@
+(ns atlas.core.rules
+  "Mothership 1e pure rules engine (PRD §5.3–§5.12):
+   - d100 stat checks & saves (00 crit, 99 crit fail, < target & < 90, doubles crit)
+   - [+] / [-] rank-based keep & Rest Save ones-digit tie-breaking
+   - Stress (cap 20 + overflow prompt), minStress floor, Panic Check (d20 > Stress)
+   - Damage pipeline (DR -> cover AP -> armor AP / anti-armor -> HP -> wound carryover -> hidden death save)
+   - Structured effect application (panic / wound / death / loadout entries)
+   - Character creation (2d10+25 stats, 2d10+10 saves, class modifiers/choices, 1d10+10 HP, skill tree budget)
+   - Deckplan range bands (Adjacent / Close / Long / Extreme)."
+  (:require [clojure.string :as str]
+            [atlas.core.dice :as dice]))
+
+;; ---------- Checks & Saves (§5.3–§5.5) ----------
+
+(def outcome-rank
+  {:crit-success 3
+   :success      2
+   :failure      1
+   :crit-failure 0})
+
+(def skill-bonus
+  {:trained 10
+   :expert  15
+   :master  20})
+
+(def stat-keys [:strength :speed :intellect :combat])
+(def save-keys [:sanity :fear :body])
+(def wound-types [:blunt :bleeding :gunshot :fire :gore])
+(def stress-max 20)
+
+(defn success? [outcome]
+  (or (= :success outcome) (= :crit-success outcome)))
+
+(defn judge
+  "00 is always crit-success, 99 always crit-failure; strictly under target and < 90;
+   doubles (11, 22, ..., 88) are critical."
+  [roll target]
+  (let [r (long roll)
+        t (long target)]
+    (cond
+      (= 0 r)  :crit-success
+      (= 99 r) :crit-failure
+      :else
+      (let [ok?     (and (< r t) (< r 90))
+            doubles (= (quot r 10) (rem r 10))]
+        (if doubles
+          (if ok? :crit-success :crit-failure)
+          (if ok? :success :failure))))))
+
+(defn target-of
+  "At most one skill applies (§5.5): stat or save + tier bonus."
+  [score skill-tier]
+  (+ (long score) (long (get skill-bonus skill-tier 0))))
+
+(defn keep-by-result
+  "[+] keeps the best *result* and [-] the worst by outcome rank (not raw number).
+   Optional `better-fn` returns >0 if `a` beats `b` on equal rank (Rest Save)."
+  ([dice-vals target adv] (keep-by-result dice-vals target adv nil))
+  ([dice-vals target adv better-fn]
+   (let [judged (mapv (fn [r] {:r (long r) :o (judge r target)}) dice-vals)
+         kept   (reduce
+                 (fn [a b]
+                   (if (= :none (or adv :none))
+                     a
+                     (let [rdiff (- (get outcome-rank (:o b) 0)
+                                    (get outcome-rank (:o a) 0))
+                           diff  (if (zero? rdiff)
+                                   (if better-fn (long (better-fn (:r b) (:r a))) 0)
+                                   rdiff)]
+                       (if (if (= :adv adv) (pos? diff) (neg? diff))
+                         b
+                         a))))
+                 (first judged)
+                 (rest judged))]
+     {:dice    (vec dice-vals)
+      :kept    (:r kept)
+      :outcome (:o kept)})))
+
+(defn check
+  "Rolls a d100 stat check or save against `target` with `adv` (`:none`/`:adv`/`:dis`).
+   Returns `[check-roll rng']`."
+  [target adv rng-st]
+  (if (= :none (or adv :none))
+    (let [[d1 r1] (dice/d100 rng-st)]
+      [(keep-by-result [(:value d1)] target :none) r1])
+    (let [[d1 r1] (dice/d100 rng-st)
+          [d2 r2] (dice/d100 r1)]
+      [(keep-by-result [(:value d1) (:value d2)] target adv) r2])))
+
+;; ---------- Stress, Panic & Rest Save (§5.6–§5.7) ----------
+
+(defn gain-stress
+  "+n Stress capped at 20; returns `{:stress {:current :min} :overflow k}`."
+  [stress n]
+  (let [raw (+ (long (:current stress)) (long n))]
+    {:stress   (assoc stress :current (min stress-max raw))
+     :overflow (max 0 (- raw stress-max))}))
+
+(defn relieve-stress
+  "-n Stress, never below `:min`."
+  [stress n]
+  (assoc stress :current (max (long (:min stress))
+                              (- (long (:current stress)) (long n)))))
+
+(defn after-check
+  "Stat check or save consequences: +1 Stress on failure, panic-due on crit-failure."
+  [stress outcome key-kw]
+  (if (success? outcome)
+    {:stress stress :overflow nil :panic-due? false}
+    (let [{:keys [stress overflow]} (gain-stress stress 1)]
+      {:stress     stress
+       :overflow   (when (pos? overflow) {:key key-kw :amount overflow})
+       :panic-due? (= :crit-failure outcome)})))
+
+(defn panic-check
+  "d20 against current Stress. Held if kept > stress. [+] keeps higher, [-] keeps lower.
+   Returns `[{:dice [...] :kept n :held? bool :entry n-or-nil} rng']`."
+  [stress-val adv rng-st]
+  (let [[d1 r1] (dice/die rng-st 20)
+        [ds r2] (if (= :none (or adv :none))
+                  [[d1] r1]
+                  (let [[d2 r2] (dice/die r1 20)] [[d1 d2] r2]))
+        kept    (cond
+                  (= :adv adv) (apply max ds)
+                  (= :dis adv) (apply min ds)
+                  :else        (first ds))
+        held?   (> kept (long stress-val))]
+    [{:dice ds :kept kept :held? held? :entry (when-not held? kept)} r2]))
+
+(defn worst-save
+  "Lowest save; ties break in order :sanity -> :fear -> :body."
+  [saves]
+  (reduce (fn [best k]
+            (if (< (long (get saves k 0)) (long (get saves best 0)))
+              k
+              best))
+          :sanity
+          [:fear :body]))
+
+(defn rest-save
+  "Rest Save against worst save. Success relieves (mod kept 10) Stress (down to :min).
+   With [+] / [-], equal-rank ties prefer larger/smaller ones digit.
+   Returns `[rest-result rng']`."
+  [saves stress adv rng-st]
+  (let [k      (worst-save saves)
+        target (long (get saves k 0))
+        [d1 r1] (dice/d100 rng-st)
+        [ds r2] (if (= :none (or adv :none))
+                  [[(:value d1)] r1]
+                  (let [[d2 r2] (dice/d100 r1)]
+                    [[(:value d1) (:value d2)] r2]))
+        roll   (keep-by-result ds target adv
+                               (fn [a b] (- (rem (long a) 10) (rem (long b) 10))))]
+    (if (success? (:outcome roll))
+      [(let [relieved (rem (long (:kept roll)) 10)
+             s'       (relieve-stress stress relieved)]
+         {:key        k
+          :target     target
+          :roll       roll
+          :stress     s'
+          :relieved   (- (long (:current stress)) (long (:current s')))
+          :overflow   nil
+          :panic-due? false})
+       r2]
+      [(merge {:key k :target target :roll roll :relieved 0}
+              (after-check stress (:outcome roll) k))
+       r2])))
+
+;; ---------- Damage, Armor, Cover, Wounds & Death (§5.10) ----------
+
+(defn apply-damage
+  "Pure damage pipeline: DR -> cover AP -> armor AP (anti-armor destroys & bypasses AP)
+   -> Health -> wound carryover loop -> d10 wound rolls -> hidden death save at max wounds.
+   `hit`: `{:amount n :anti-armor? bool :cover {:ap :dr}|nil :mode :normal|:bypass|:wounds}`.
+   Returns `[damage-result rng']`."
+  [body hit rng-st]
+  (let [amt    (max 0 (long (or (:amount hit) 0)))
+        mode   (or (:mode hit) :normal)
+        aa?    (boolean (:anti-armor? hit))
+        cover  (:cover hit)
+        armor0 (:armor body)
+        base   {:dr 0 :stopped-by nil :cover-destroyed? false :armor-destroyed? false}]
+    (if (= :wounds mode)
+      (let [wmax (long (get-in body [:wounds :max] 2))]
+        (loop [i 0
+               w (long (get-in body [:wounds :current] 0))
+               wrolls []
+               dsave nil
+               r rng-st]
+          (if (or (>= i amt) (>= w wmax))
+            [(merge base
+                    {:to-health  0
+                     :health     (:health body)
+                     :wounds     (assoc (:wounds body) :current w)
+                     :armor      armor0
+                     :wound-rolls wrolls
+                     :death-save dsave})
+             r]
+            (let [w' (inc w)
+                  [wr r1] (dice/table-d10 r)
+                  [ds r2] (if (>= w' wmax) (dice/table-d10 r1) [dsave r1])]
+              (recur (inc i) w' (conj wrolls wr) ds r2)))))
+      ;; :normal or :bypass
+      (let [step1
+            (if (= :normal mode)
+              (let [dr (+ (long (or (:dr cover) 0))
+                          (long (or (:dr armor0) 0)))
+                    n1 (max 0 (- amt dr))
+                    after-cover
+                    (if cover
+                      (if (and (not aa?) (< n1 (long (:ap cover))))
+                        {:stop :cover :dr dr :n 0 :cover-destroyed? false :armor-destroyed? false :armor armor0}
+                        {:stop nil :dr dr :n (if aa? n1 (- n1 (long (:ap cover))))
+                         :cover-destroyed? true :armor-destroyed? false :armor armor0})
+                      {:stop nil :dr dr :n n1 :cover-destroyed? false :armor-destroyed? false :armor armor0})]
+                (if (:stop after-cover)
+                  after-cover
+                  (if (and armor0 (not (:destroyed? armor0)))
+                    (if (and (not aa?) (< (:n after-cover) (long (:ap armor0))))
+                      (assoc after-cover :stop :armor :n 0)
+                      (assoc after-cover
+                             :armor-destroyed? true
+                             :armor (assoc armor0 :destroyed? true)
+                             :n (if aa? (:n after-cover) (- (:n after-cover) (long (:ap armor0))))))
+                    after-cover)))
+              {:stop nil :dr 0 :n amt :cover-destroyed? false :armor-destroyed? false :armor armor0})]
+        (if (:stop step1)
+          [{:dr               (:dr step1)
+            :stopped-by       (:stop step1)
+            :cover-destroyed? (:cover-destroyed? step1)
+            :armor-destroyed? (:armor-destroyed? step1)
+            :to-health        0
+            :health           (:health body)
+            :wounds           (:wounds body)
+            :armor            (:armor step1)
+            :wound-rolls      []
+            :death-save       nil}
+           rng-st]
+          (let [n    (:n step1)
+                hmax (long (get-in body [:health :max] 10))
+                wmax (long (get-in body [:wounds :max] 2))
+                h0   (long (get-in body [:health :current] 0))
+                w0   (long (get-in body [:wounds :current] 0))]
+            (if (<= n 0)
+              [{:dr               (:dr step1)
+                :stopped-by       nil
+                :cover-destroyed? (:cover-destroyed? step1)
+                :armor-destroyed? (:armor-destroyed? step1)
+                :to-health        0
+                :health           (:health body)
+                :wounds           (:wounds body)
+                :armor            (:armor step1)
+                :wound-rolls      []
+                :death-save       nil}
+               rng-st]
+              (loop [hp (- h0 n) w w0 wrolls [] dsave nil r rng-st]
+                (if (and (<= hp 0) (< w wmax))
+                  (let [carry (- hp)
+                        w'    (inc w)
+                        [wr r1] (dice/table-d10 r)
+                        [ds r2] (if (>= w' wmax) (dice/table-d10 r1) [dsave r1])]
+                    (recur (- hmax carry) w' (conj wrolls wr) ds r2))
+                  [{:dr               (:dr step1)
+                    :stopped-by       nil
+                    :cover-destroyed? (:cover-destroyed? step1)
+                    :armor-destroyed? (:armor-destroyed? step1)
+                    :to-health        n
+                    :health           (assoc (:health body) :current (max 0 hp))
+                    :wounds           (assoc (:wounds body) :current w)
+                    :armor            (:armor step1)
+                    :wound-rolls      wrolls
+                    :death-save       dsave}
+                   r])))))))))
+
+;; ---------- Structured Effects (§5.7, §5.9, §6) ----------
+
+(defn- clamp-score [n]
+  (min 150 (max 0 (long n))))
+
+(defn- eval-amount [amt rng-st]
+  (cond
+    (number? amt) [(long amt) nil rng-st]
+    (string? amt) (let [neg?    (str/starts-with? amt "-")
+                        fstr    (if neg? (subs amt 1) amt)
+                        parsed  (dice/parse-formula fstr)]
+                    (if parsed
+                      (let [[res r1] (dice/roll-formula parsed rng-st)
+                            total    (if neg? (- (:total res)) (:total res))]
+                        [total {:formula amt :dice (:dice res) :total total} r1])
+                      [0 nil rng-st]))
+    :else         [0 nil rng-st]))
+
+(defn- text-en [x]
+  (cond
+    (string? x) x
+    (map? x)    (or (:en x) (:es x) "")
+    :else       ""))
+
+(defn- trunc [s n]
+  (let [s' (str (or s ""))]
+    (if (> (count s') n) (subs s' 0 n) s')))
+
+(defn apply-effects
+  "Applies a vector of structured pack `effects` to character `c`.
+   `opts`: `{:source :panic|:wound|:warden|:other :label str :id-prefix str}`.
+   Returns `[{:character c' :rolls [...] :overflow n :death-save? bool} rng']`."
+  [c effects rng-st {:keys [source label id-prefix]
+                     :or   {source :other label "Effect" id-prefix "eff"}}]
+  (let [reminders (filterv #(or (= :rolls (:type %)) (= :note (:type %))) effects)]
+    (loop [rem-effs effects
+           ch       c
+           rolls    []
+           conds    []
+           overflow 0
+           dsave?   false
+           idx      0
+           r        rng-st]
+      (if-not (seq rem-effs)
+        (let [conds' (if (and (seq reminders) (empty? conds))
+                       [{:id      (str id-prefix "-cond-" idx)
+                         :name    (trunc (if (str/blank? label) (name source) label) 40)
+                         :notes   ""
+                         :source  source
+                         :effects reminders}]
+                       conds)
+              ch'    (if (seq conds')
+                       (update ch :conditions #(vec (concat (or % []) conds')))
+                       ch)]
+          [{:character   ch'
+            :rolls       rolls
+            :overflow    overflow
+            :death-save? dsave?}
+           r])
+        (let [e  (first rem-effs)
+              et (:type e)]
+          (cond
+            (= :stress et)
+            (let [[n er r1] (eval-amount (:amount e) r)
+                  rolls'    (if er (conj rolls er) rolls)]
+              (if (>= n 0)
+                (let [{:keys [stress] ov :overflow} (gain-stress (:stress ch) n)]
+                  (recur (rest rem-effs) (assoc ch :stress stress) rolls' conds (+ overflow ov) dsave? (inc idx) r1))
+                (recur (rest rem-effs) (assoc ch :stress (relieve-stress (:stress ch) (- n))) rolls' conds overflow dsave? (inc idx) r1)))
+
+            (= :min-stress et)
+            (let [[n er r1] (eval-amount (:amount e) r)
+                  rolls'    (if er (conj rolls er) rolls)
+                  m'        (min stress-max (max 0 (+ (long (get-in ch [:stress :min] 2)) n)))
+                  cur'      (max m' (long (get-in ch [:stress :current] 2)))]
+              (recur (rest rem-effs) (assoc ch :stress {:min m' :current cur'}) rolls' conds overflow dsave? (inc idx) r1))
+
+            (= :max-health et)
+            (let [[n er r1] (eval-amount (:amount e) r)
+                  rolls'    (if er (conj rolls er) rolls)
+                  m'        (min 999 (max 0 (+ (long (get-in ch [:health :max] 10)) n)))
+                  cur'      (min m' (long (get-in ch [:health :current] 10)))]
+              (recur (rest rem-effs) (assoc ch :health {:max m' :current cur'}) rolls' conds overflow dsave? (inc idx) r1))
+
+            (= :max-wounds et)
+            (let [[n er r1] (eval-amount (:amount e) r)
+                  rolls'    (if er (conj rolls er) rolls)
+                  m'        (min 10 (max 1 (+ (long (get-in ch [:wounds :max] 2)) n)))
+                  cur'      (min m' (long (get-in ch [:wounds :current] 0)))]
+              (recur (rest rem-effs) (assoc ch :wounds {:max m' :current cur'}) rolls' conds overflow dsave? (inc idx) r1))
+
+            (= :stat et)
+            (let [[n er r1] (eval-amount (:amount e) r)
+                  rolls'    (if er (conj rolls er) rolls)
+                  k         (:key e)]
+              (recur (rest rem-effs) (update-in ch [:stats k] #(clamp-score (+ (long (or % 0)) n))) rolls' conds overflow dsave? (inc idx) r1))
+
+            (= :save et)
+            (let [[n er r1] (eval-amount (:amount e) r)
+                  rolls'    (if er (conj rolls er) rolls)
+                  k         (:key e)]
+              (recur (rest rem-effs) (update-in ch [:saves k] #(clamp-score (+ (long (or % 0)) n))) rolls' conds overflow dsave? (inc idx) r1))
+
+            (= :bleeding et)
+            (let [[n er r1] (eval-amount (:amount e) r)
+                  rolls'    (if er (conj rolls er) rolls)]
+              (recur (rest rem-effs) (assoc ch :bleeding (min 99 (max 0 (+ (long (or (:bleeding ch) 0)) n)))) rolls' conds overflow dsave? (inc idx) r1))
+
+            (= :status et)
+            (recur (rest rem-effs) (assoc ch :status (:value e)) rolls conds overflow dsave? (inc idx) r)
+
+            (= :death-save et)
+            (let [in-str (str/trim (str (or (:in e) "")))
+                  tok    (first (str/split in-str #"\s+"))]
+              (if (and (pos? (count tok)) (dice/parse-formula tok))
+                (let [[n er r1] (eval-amount tok r)
+                      rolls'    (if er (conj rolls er) rolls)]
+                  (if (pos? n)
+                    (recur (rest rem-effs) (assoc ch :death-save-in (min 99 n)) rolls' conds overflow dsave? (inc idx) r1)
+                    (recur (rest rem-effs) ch rolls' conds overflow true (inc idx) r1)))
+                (recur (rest rem-effs) ch rolls conds overflow true (inc idx) r)))
+
+            (= :condition et)
+            (let [cond-item {:id      (str id-prefix "-cond-" idx)
+                             :name    (trunc (text-en (:name e)) 40)
+                             :notes   (trunc (text-en (:notes e)) 200)
+                             :source  source
+                             :effects reminders}]
+              (recur (rest rem-effs) ch rolls (conj conds cond-item) overflow dsave? (inc idx) r))
+
+            (= :armor et)
+            (let [arm {:name       (trunc (text-en (:name e)) 40)
+                       :ap         (long (or (:ap e) 0))
+                       :dr         (long (or (:dr e) 0))
+                       :destroyed? false}]
+              (recur (rest rem-effs) (assoc ch :armor arm) rolls conds overflow dsave? (inc idx) r))
+
+            (= :weapon et)
+            (let [cap    (:capacity e)
+                  shots  (:shots e)
+                  loaded (if (and (some? shots) (some? cap)) (min (long shots) (long cap)) shots)
+                  w      {:id          (str id-prefix "-wpn-" idx)
+                          :name        (trunc (text-en (:name e)) 40)
+                          :damage      (:damage e)
+                          :wound-type  (:wound-type e)
+                          :anti-armor? (boolean (:anti-armor e))
+                          :capacity    cap
+                          :range       (:range e)
+                          :shots       loaded
+                          :spare-mags  (long (or (:spare-mags e) 0))
+                          :notes       (trunc (text-en (:notes e)) 200)}]
+              (recur (rest rem-effs) (update ch :weapons #(conj (vec (or % [])) w)) rolls conds overflow dsave? (inc idx) r))
+
+            (= :item et)
+            (let [item {:id    (str id-prefix "-itm-" idx)
+                        :name  (trunc (text-en (:name e)) 60)
+                        :qty   (long (or (:qty e) 1))
+                        :notes (trunc (text-en (:notes e)) 200)}]
+              (recur (rest rem-effs) (update ch :inventory #(conj (vec (or % [])) item)) rolls conds overflow dsave? (inc idx) r))
+
+            :else
+            (recur (rest rem-effs) ch rolls conds overflow dsave? (inc idx) r)))))))
+
+;; ---------- Character Creation (§5.12) ----------
+
+(defn- roll-2d10-plus [rng-st plus k]
+  (let [[d1 r1] (dice/die rng-st 10)
+        [d2 r2] (dice/die r1 10)]
+    [{:key k :formula (str "2d10+" plus) :dice [d1 d2] :total (+ d1 d2 plus)} r2]))
+
+(defn roll-stats
+  "Step 1: each stat 2d10+25. Returns `[{:stats {...} :rolls [...]} rng']`."
+  [rng-st]
+  (loop [ks stat-keys stats {} rolls [] r rng-st]
+    (if-not (seq ks)
+      [{:stats stats :rolls rolls} r]
+      (let [k (first ks)
+            [cr r1] (roll-2d10-plus r 25 k)]
+        (recur (rest ks) (assoc stats k (:total cr)) (conj rolls cr) r1)))))
+
+(defn roll-saves
+  "Step 2: each save 2d10+10. Returns `[{:saves {...} :rolls [...]} rng']`."
+  [rng-st]
+  (loop [ks save-keys saves {} rolls [] r rng-st]
+    (if-not (seq ks)
+      [{:saves saves :rolls rolls} r]
+      (let [k (first ks)
+            [cr r1] (roll-2d10-plus r 10 k)]
+        (recur (rest ks) (assoc saves k (:total cr)) (conj rolls cr) r1)))))
+
+(defn roll-max-health
+  "Step 4: Max Health 1d10+10. Returns `[creation-roll rng']`."
+  [rng-st]
+  (let [[d1 r1] (dice/die rng-st 10)]
+    [{:key :max-health :formula "1d10+10" :dice [d1] :total (+ d1 10)} r1]))
+
+(defn roll-credits
+  "Step 8: Credits 2d10x10, or 2d10x100 when loadout is forgone."
+  [rng-st forgo-loadout?]
+  (let [[d1 r1] (dice/die rng-st 10)
+        [d2 r2] (dice/die r1 10)
+        mult    (if forgo-loadout? 100 10)]
+    [{:key     :credits
+      :formula (str "2d10x" mult)
+      :dice    [d1 d2]
+      :total   (* (+ d1 d2) mult)}
+     r2]))
+
+(defn apply-class
+  "Step 3: applies class stat/save modifiers + choices (`picks` vector of stat keys).
+   Returns `[:ok {:stats :saves :max-wounds}]` or `[:err {:code :invalid-class-picks :msg ...}]`."
+  [base cls picks]
+  (let [stats0 (reduce (fn [m k]
+                         (assoc m k (clamp-score (+ (long (get (:stats base) k 0))
+                                                    (long (get (:stats cls) k 0))))))
+                       {} stat-keys)
+        saves0 (reduce (fn [m k]
+                         (assoc m k (clamp-score (+ (long (get (:saves base) k 0))
+                                                    (long (get (:saves cls) k 0))))))
+                       {} save-keys)
+        picks-v (vec (or picks []))]
+    (loop [choices (:choices cls)
+           idx     0
+           st      stats0]
+      (if-not (seq choices)
+        (if (not= idx (count picks-v))
+          [:err {:code :invalid-class-picks :msg "Too many stat picks for class"}]
+          [:ok {:stats st :saves saves0 :max-wounds (long (:max-wounds cls))}])
+        (let [ch     (first choices)
+              need   (long (:pick ch))
+              avail  (set (:from ch))
+              chosen (subvec picks-v idx (min (count picks-v) (+ idx need)))]
+          (if (or (not= need (count chosen))
+                  (not= need (count (distinct chosen)))
+                  (some #(not (contains? avail %)) chosen))
+            [:err {:code :invalid-class-picks
+                   :msg  (str "Class " (:id cls) " requires " need " distinct pick(s) from " (pr-str (:from ch)))}]
+            (recur (rest choices)
+                   (+ idx need)
+                   (reduce (fn [m k] (update m k #(clamp-score (+ (long %) (long (:amount ch))))))
+                           st chosen))))))))
+
+(defn prereqs-met?
+  "True when at least one prerequisite (or none required) of `skill-def` is present in `owned-ids`."
+  [skill-def owned-ids]
+  (let [prereqs (:prereqs skill-def)]
+    (or (empty? prereqs)
+        (boolean (some #(contains? owned-ids %) prereqs)))))
+
+(defn skill-picks-left
+  "Step 7: fewest skill picks still owed under any bonus option that fits `picked-tiers`,
+   or -1 when `picked-tiers` exceeds every option."
+  [cls picked-tiers]
+  (let [tiers  [:trained :expert :master]
+        cnt-of (fn [ts]
+                 (reduce (fn [m t] (assoc m t (count (filter #(= t %) ts))))
+                         {} tiers))
+        open   (cnt-of (map :tier (filter #(nil? (:skill-id %)) (get-in cls [:skills :fixed]))))
+        p      (cnt-of picked-tiers)
+        opts   (let [b (get-in cls [:skills :bonus])]
+                 (if (seq b) b [[]]))
+        valid  (keep (fn [opt]
+                       (let [need (reduce (fn [m {:keys [tier count]}]
+                                            (update m tier #(+ (long (or % 0)) (long count))))
+                                          open opt)]
+                         (when (every? #(<= (long (get p % 0)) (long (get need % 0))) tiers)
+                           (reduce (fn [acc t] (+ acc (- (long (get need t 0)) (long (get p t 0)))))
+                                   0 tiers))))
+                     opts)]
+    (if (seq valid)
+      (apply min valid)
+      -1)))
+
+(defn skills-left
+  "Full sheet skill budget check (fixed catalog skills + open slots + bonus option).
+   0 means the class's skills add up; -1 means over budget."
+  [cls skills catalog]
+  (let [fixed-ids (set (keep :skill-id (get-in cls [:skills :fixed])))
+        cat-ids   (set (map :id catalog))
+        owned-ids (set (keep :pack-ref skills))
+        missing   (count (filter #(and (contains? cat-ids %) (not (contains? owned-ids %))) fixed-ids))
+        bonus-picked (map :tier
+                          (filter (fn [sk]
+                                    (and (not (:override? sk))
+                                         (or (nil? (:pack-ref sk))
+                                             (not (contains? fixed-ids (:pack-ref sk))))))
+                                  skills))
+        left      (skill-picks-left cls bonus-picked)]
+    (if (neg? left) -1 (+ left missing))))
+
+;; ---------- Deckplan Range Bands (MAP-03) ----------
+
+(defn- sqrt-approx [x]
+  (let [v (double x)]
+    (if (<= v 0.0)
+      0.0
+      (loop [g (max 1.0 v) i 0]
+        (if (>= i 20)
+          g
+          (recur (* 0.5 (+ g (/ v g))) (inc i)))))))
+
+(defn meters-between
+  "Distance in metres between two deckplan points at grid scale."
+  [game-map a b]
+  (let [dx (- (double (:x b)) (double (:x a)))
+        dy (- (double (:y b)) (double (:y a)))
+        px (sqrt-approx (+ (* dx dx) (* dy dy)))]
+    (* (/ px (double (or (:px-per-cell game-map) 32.0)))
+       (double (or (:meters-per-cell game-map) 1.0)))))
+
+(defn range-band
+  "Adjacent below threshold; Close and Long up to theirs; Extreme beyond."
+  [meters bands]
+  (let [m (double meters)]
+    (cond
+      (< m (double (:adjacent bands 1.5))) :adjacent
+      (<= m (double (:close bands 10.0)))  :close
+      (<= m (double (:long bands 30.0)))   :long
+      :else                                :extreme)))

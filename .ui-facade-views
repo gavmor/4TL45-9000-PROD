@@ -1,0 +1,3 @@
+# Path 1 pure Hiccup + kit.ui-facade views & surfaces (enforced by lein cosmo check-ui-facade)
+src/atlas/core/ui_surfaces.jank
+src/atlas/core/studio_views.jank

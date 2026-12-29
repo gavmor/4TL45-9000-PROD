@@ -1,0 +1,12 @@
+{:app/name "atlas-9000"
+ :kit/version "0.4.12"
+ :binaries
+ [{:name "atlas-cli"
+   :kind :console
+   :entry atlas.cli}
+  {:name "atlas-studio"
+   :kind :gui
+   :entry atlas.studio
+   :capabilities #{:ui/core :ui/nodes :ui/test-driver}}]
+ :source-paths ["src"]
+ :resource-paths ["resources"]}

@@ -1,0 +1,1363 @@
+(ns atlas.core.engine
+  "Pure event-sourced Mothership 1e room state machine for 4TL45-9000.
+   Single unified transition contract (compatible with `kit.scenarios`):
+     `(step pack state cmd) -> [:valid next-state] | [:invalid {:code :kw :msg \"...\"}]`
+
+   Every committed command appends a lightweight replay record to `:history`,
+   enabling session REPLAY scrubbing, Save Points, and RESUME FROM HERE."
+  (:require [clojure.string :as str]
+            [atlas.core.command :as cmdline]
+            [atlas.core.dice :as dice]
+            [atlas.core.pack :as pack]
+            [atlas.core.puzzles :as puz]
+            [atlas.core.rules :as rules]))
+
+(def default-settings
+  {:sheet-lock?             false
+   :self-damage?            false
+   :default-roll-visibility :public
+   :book-tables?            false})
+
+(def default-env
+  {:atmosphere   :breathable
+   :o2           21
+   :pressure-kpa 101
+   :temp-c       19
+   :radiation    0
+   :gravity-g    1.0
+   :power        :main
+   :lights       :on})
+
+(defn- ok [state] [:valid state])
+(defn- err [code msg] [:invalid {:code code :msg msg}])
+
+(defn- next-id [state prefix]
+  (let [n (inc (long (or (:seq state) 0)))]
+    [(str prefix "-" n) (assoc state :seq n)]))
+
+(defn- char-by-id [state cid]
+  (first (filter #(= cid (:id %)) (:characters state))))
+
+(defn- update-char [state cid f]
+  (assoc state :characters
+         (mapv #(if (= cid (:id %)) (f %) %) (:characters state))))
+
+(defn- append-roll [state roll]
+  (let [rs (conj (vec (or (:rolls state) [])) roll)]
+    (assoc state :rolls (if (> (count rs) 500) (subvec rs (- (count rs) 500)) rs))))
+
+(defn- append-prompt [state prompt]
+  (update state :prompts #(conj (vec (or % [])) prompt)))
+
+(defn- record-history [state summary cmd]
+  (let [seq-n (inc (long (or (:seq state) 0)))
+        snap  (dissoc state :history :saves)
+        entry {:seq seq-n :ts (long (or (:clock-ms state) 0))
+               :type (:type cmd) :summary summary :snapshot snap}
+        hist  (conj (vec (or (:history state) [])) entry)]
+    (assoc state
+           :seq seq-n
+           :clock-ms (+ (long (or (:clock-ms state) 0)) 1000)
+           :history (if (> (count hist) 120) (subvec hist (- (count hist) 120)) hist))))
+
+(defn- starter-map->room-parts [m]
+  {:map    (dissoc m :zones :tokens)
+   :zones  (mapv (fn [z]
+                   {:id        (:id z)
+                    :map-id    (:map-id z)
+                    :name      (:name z)
+                    :hall?     (boolean (:hall z))
+                    :polygon   (vec (:polygon z))
+                    :revealed? (boolean (:revealed z))
+                    :env       (:env z)})
+                 (:zones m))
+   :tokens (mapv (fn [tk]
+                   {:id           (:id tk)
+                    :map-id       (:map-id tk)
+                    :kind         (keyword (or (:kind tk) :prop))
+                    :icon         (:icon tk)
+                    :glyph        (or (:glyph tk) "?")
+                    :label        (:label tk)
+                    :x            (double (:x tk))
+                    :y            (double (:y tk))
+                    :hidden?      (boolean (:hidden tk))
+                    :character-id (:character-id tk)
+                    :locked?      (boolean (:locked tk))
+                    :rot          (long (or (:rot tk) 0))
+                    :blind?       (boolean (:blind tk))
+                    :door         (when-let [d (:door tk)]
+                                    {:state (keyword (or (:state d) :closed))
+                                     :zone-id (:zone-id d)})
+                    :puzzle-id    (:puzzle-id tk)})
+                 (:tokens m))})
+
+(defn- build-quick-character
+  "Deterministically rolls a complete Mothership 1e character from `pack`."
+  [pk {:keys [id seat-id name pronouns class-id picks]} rng-st]
+  (let [cls (or (pack/class-by-id pk (or class-id "marine"))
+                (first (:classes pk)))
+        [{:keys [stats]} r1] (rules/roll-stats rng-st)
+        [{:keys [saves]} r2] (rules/roll-saves r1)
+        default-picks (mapv (fn [ch] (first (:from ch))) (:choices cls))
+        use-picks     (if (seq picks) picks default-picks)
+        cls-res       (rules/apply-class {:stats stats :saves saves} cls use-picks)
+        applied       (if (= :ok (first cls-res))
+                        (second cls-res)
+                        {:stats stats :saves saves :max-wounds (long (:max-wounds cls))})
+        [hp-roll r3]  (rules/roll-max-health r2)
+        [cr-roll r4]  (rules/roll-credits r3 false)
+        fixed-skills  (vec (keep-indexed
+                            (fn [i fx]
+                              (when-let [sid (:skill-id fx)]
+                                (when-let [sd (pack/skill-by-id pk sid)]
+                                  {:id        (str id "-sk-" i)
+                                   :name      (pack/pack-text :en (:name sd))
+                                   :tier      (:tier sd)
+                                   :pack-ref  (:id sd)
+                                   :override? false})))
+                            (get-in cls [:skills :fixed])))
+        loadout-tbl   (get-in pk [:tables :loadouts (keyword (:id cls))])
+        [l-d10 r5]    (dice/table-d10 r4)
+        loadout-e     (pack/entry-at loadout-tbl l-d10)
+        [t-d100 r6]   (dice/d100 r5)
+        trinket-e     (pack/entry-at (get-in pk [:tables :trinkets]) (:value t-d100))
+        [p-d100 r7]   (dice/d100 r6)
+        patch-e       (pack/entry-at (get-in pk [:tables :patches]) (:value p-d100))
+        base-ch       {:id             id
+                       :seat-id        seat-id
+                       :claimable?     (nil? seat-id)
+                       :status         :active
+                       :name           (or name "Crew Member")
+                       :pronouns       (or pronouns "they/them")
+                       :class-id       (:id cls)
+                       :stats          (:stats applied)
+                       :saves          (:saves applied)
+                       :base-dice      {:stats stats :saves saves}
+                       :overrides      []
+                       :traits         []
+                       :health         {:current (:total hp-roll) :max (:total hp-roll)}
+                       :wounds         {:current 0 :max (:max-wounds applied)}
+                       :stress         {:current 2 :min 2}
+                       :armor          nil
+                       :bleeding       0
+                       :death-save-in  nil
+                       :skills         fixed-skills
+                       :weapons        []
+                       :inventory      []
+                       :conditions     []
+                       :credits        (:total cr-roll)
+                       :loadout        :rolled
+                       :trinket        (pack/pack-text :en (:title trinket-e))
+                       :patch          (pack/pack-text :en (:title patch-e))
+                       :high-score     0
+                       :notes          ""}
+        [eff-res r8]  (if (and loadout-e (seq (:effects loadout-e)))
+                        (rules/apply-effects base-ch (:effects loadout-e) r7
+                                             {:source :other :label "Loadout" :id-prefix (str id "-ld")})
+                        [{:character base-ch} r7])]
+    [(:character eff-res) r8]))
+
+(defn initial-room
+  "Creates an empty authoritative RoomState."
+  ([pk] (initial-room pk {}))
+  ([_pk {:keys [name code mode seed]
+         :or   {name "USCSS KESTREL" code "4TL459" mode :campaign seed 42}}]
+   {:room            {:id       "room-1"
+                      :code     code
+                      :name     name
+                      :mode     mode
+                      :status   :lobby
+                      :session  0
+                      :settings default-settings}
+    :seats           [{:id "seat-warden" :display-name "WARDEN" :role :warden :connected? true :character-id nil}]
+    :characters      []
+    :map             nil
+    :zones           []
+    :tokens          []
+    :rolls           []
+    :prompts         []
+    :demands         []
+    :death-saves     []
+    :channels        []
+    :messages        []
+    :mails           []
+    :events          []
+    :timers          []
+    :env             default-env
+    :encounter       {:active? false :round 0}
+    :safety          {:lines ["Non-consensual violence"]
+                      :veils ["Graphic eye trauma"]
+                      :signals []
+                      :suggestions []
+                      :checkin nil}
+    :notes           [{:id "note-1" :name "BRIEFING"
+                       :text "Reactor coolant loop is leaking on Deck B. Airlock door has a 4-digit keypad override."}]
+    :saves           []
+    :decks           []
+    :puzzles         []
+    :puzzle-runs     []
+    :puzzle-requests []
+    :wizard          nil
+    :rng             (dice/make-rng seed)
+    :seq             10
+    :clock-ms        1000
+    :history         []}))
+
+(defn demo-room
+  "Pre-populated deterministic Mothership 1e demo session on the Kestrel-Class Freighter:
+   4 crew members (Marine, Android, Scientist, Teamster), deckplan with zones/doors/tokens,
+   sample puzzles (including one linked to the Bridge door), ship comms channel, and mail."
+  [pk]
+  (let [base    (initial-room pk {:name "USCSS KESTREL" :code "4TL459" :mode :campaign :seed 42})
+        m0      (or (pack/starter-map-by-id "kestrel-freighter")
+                    (first (pack/load-starter-maps)))
+        mparts  (when m0 (starter-map->room-parts m0))
+        specs   [{:id "ch-1" :seat-id "seat-1" :callsign "HALE"    :name "Sgt. Mara Hale"  :pronouns "she/her" :class-id "marine"    :x 48 :y 274}
+                 {:id "ch-2" :seat-id "seat-2" :callsign "BISHOP"  :name "Unit 7-Kestrel"  :pronouns "it/its"  :class-id "android"   :x 48 :y 308}
+                 {:id "ch-3" :seat-id "seat-3" :callsign "SOLIS"   :name "Dr. Elena Solis" :pronouns "she/her" :class-id "scientist" :x 48 :y 342}
+                 {:id "ch-4" :seat-id "seat-4" :callsign "VASQUEZ" :name "Rico Vasquez"    :pronouns "he/him"  :class-id "teamster"  :x 48 :y 376}]
+        [chars rng1]
+        (reduce (fn [[acc r] sp]
+                  (let [[ch r'] (build-quick-character pk sp r)]
+                    [(conj acc ch) r']))
+                [[] (:rng base)]
+                specs)
+        seats   (into (:seats base)
+                      (mapv (fn [sp]
+                              {:id (:seat-id sp) :display-name (:callsign sp)
+                               :role :player :connected? true :character-id (:id sp)})
+                            specs))
+        crew-tokens
+        (if m0
+          (mapv (fn [sp]
+                  {:id (str "tok-" (:id sp)) :map-id (:id m0) :kind :crew
+                   :icon "tok.crew" :glyph (subs (:callsign sp) 0 1)
+                   :label (:callsign sp) :x (double (:x sp)) :y (double (:y sp))
+                   :hidden? false :character-id (:id sp) :locked? false
+                   :rot 0 :blind? false :door nil :puzzle-id nil})
+                specs)
+          [])
+        en-puzzles
+        (vec (keep-indexed
+              (fn [i entry]
+                (when (= :en (:locale entry))
+                  (assoc (:puzzle entry) :id (str "puz-" (inc i)))))
+              (or (:puzzles pk) [])))
+        first-puz-id (:id (first en-puzzles))
+        ;; Link first puzzle to the Airlock/Bridge door if present
+        tokens' (let [base-toks (into (vec (:tokens mparts)) crew-tokens)]
+                  (if (and first-puz-id (seq base-toks))
+                    (vec (map-indexed (fn [i tk]
+                                        (if (= i 0) (assoc tk :puzzle-id first-puz-id) tk))
+                                      base-toks))
+                    base-toks))
+        ch-all  {:id "chan-all" :name "SHIPWIDE" :member-ids ["seat-warden" "seat-1" "seat-2" "seat-3" "seat-4"] :open? true}
+        msg1    {:id "msg-1" :channel-id "chan-all" :to-seat-id nil
+                 :from-seat-id "seat-warden" :from-name "4TL45-9000"
+                 :body "AIRLOCK SEALED. MAIN CORRIDOR SENSORS REPORT PRESSURE DROP."
+                 :sent-at 1000}
+        mail1   {:id "mail-1" :to-character-ids ["ch-3"] :from "WEYLAND-COMMS"
+                 :subject "PRIORITY BIO-CONTAINMENT BRIEF"
+                 :body "Dr. Solis: do not open Specimen Locker 4B without quarantine seal."
+                 :sent-at 1000 :read-by []}]
+    (-> base
+        (assoc-in [:room :status] :live)
+        (assoc-in [:room :session] 1)
+        (assoc :seats seats
+               :characters chars
+               :map (:map mparts)
+               :zones (vec (:zones mparts))
+               :tokens tokens'
+               :puzzles en-puzzles
+               :channels [ch-all]
+               :messages [msg1]
+               :mails [mail1]
+               :rng rng1
+               :seq 40))))
+
+;; ---------- Command Handlers (Flat HashMap Dispatch, zero `case`) ----------
+
+(defn- handle-room-settings [_pk state cmd]
+  (let [s' (merge (get-in state [:room :settings]) (dissoc cmd :type))]
+    (ok (record-history (assoc-in state [:room :settings] s')
+                        "Updated room settings" cmd))))
+
+(defn- handle-session-start [_pk state cmd]
+  (let [n  (inc (long (get-in state [:room :session] 0)))
+        ch' (mapv (fn [c]
+                    (update c :traits (fn [ts] (mapv #(assoc % :used 0) (or ts [])))))
+                  (:characters state))]
+    (ok (record-history (-> state
+                            (assoc-in [:room :status] :live)
+                            (assoc-in [:room :session] n)
+                            (assoc :characters ch' :timers []))
+                        (str "Started session #" n) cmd))))
+
+(defn- handle-session-end [_pk state cmd]
+  (ok (record-history (assoc-in state [:room :status] :ended)
+                      (str "Ended session #" (get-in state [:room :session])) cmd)))
+
+(defn- handle-crew-quick-create [pk state cmd]
+  (if (>= (count (:characters state)) 8)
+    (err :crew/limit "Maximum 8 crew members per room")
+    (let [[cid st1] (next-id state "ch")
+          [sid st2] (next-id st1 "seat")
+          callsign  (str/upper-case (str (or (:callsign cmd) (str "CREW-" (inc (count (:characters state)))))))
+          [ch rng'] (build-quick-character pk
+                                           {:id cid :seat-id sid
+                                            :name (or (:name cmd) callsign)
+                                            :pronouns (or (:pronouns cmd) "they/them")
+                                            :class-id (or (:class-id cmd) "marine")
+                                            :picks (:picks cmd)}
+                                           (:rng st2))
+          seat      {:id sid :display-name callsign :role :player :connected? true :character-id cid}
+          st3       (-> st2
+                        (assoc :rng rng')
+                        (update :seats conj seat)
+                        (update :characters conj ch))]
+      (ok (record-history st3 (str "Created " (:name ch) " (" (:class-id ch) ")") cmd)))))
+
+(defn- handle-wizard-start [pk state cmd]
+  (let [[{:keys [stats]} r1] (rules/roll-stats (:rng state))
+        [{:keys [saves]} r2] (rules/roll-saves r1)
+        [hp-r r3]            (rules/roll-max-health r2)
+        cls                  (or (pack/class-by-id pk (or (:class-id cmd) "marine"))
+                                 (first (:classes pk)))
+        wiz                  {:step 1
+                              :name (or (:name cmd) "New Recruit")
+                              :pronouns (or (:pronouns cmd) "they/them")
+                              :callsign (or (:callsign cmd) "ROOKIE")
+                              :class-id (:id cls)
+                              :base-stats stats
+                              :base-saves saves
+                              :picks (mapv #(first (:from %)) (:choices cls))
+                              :max-health (:total hp-r)
+                              :forgo-loadout? false
+                              :bonus-skills []}]
+    (ok (assoc state :rng r3 :wizard wiz))))
+
+(defn- handle-wizard-update [pk state cmd]
+  (if-not (:wizard state)
+    (err :wizard/inactive "No active character creation wizard")
+    (let [w0 (:wizard state)
+          w1 (merge w0 (dissoc cmd :type))
+          w2 (if (and (:class-id cmd) (not= (:class-id cmd) (:class-id w0)))
+               (let [cls (or (pack/class-by-id pk (:class-id cmd)) (first (:classes pk)))]
+                 (assoc w1 :picks (mapv #(first (:from %)) (:choices cls)) :bonus-skills []))
+               w1)]
+      (ok (assoc state :wizard w2)))))
+
+(defn- handle-wizard-commit [pk state cmd]
+  (if-not (:wizard state)
+    (err :wizard/inactive "No active character creation wizard")
+    (if (>= (count (:characters state)) 8)
+      (err :crew/limit "Maximum 8 crew members per room")
+      (let [w   (:wizard state)
+            cls (or (pack/class-by-id pk (:class-id w)) (first (:classes pk)))
+            res (rules/apply-class {:stats (:base-stats w) :saves (:base-saves w)} cls (:picks w))]
+        (if (not= :ok (first res))
+          (err :wizard/invalid-picks (:msg (second res)))
+          (let [applied     (second res)
+                [cid st1]   (next-id state "ch")
+                [sid st2]   (next-id st1 "seat")
+                [cr-r r1]   (rules/roll-credits (:rng st2) (boolean (:forgo-loadout? w)))
+                fixed-sks   (vec (keep-indexed
+                                  (fn [i fx]
+                                    (when-let [sk-id (:skill-id fx)]
+                                      (when-let [sd (pack/skill-by-id pk sk-id)]
+                                        {:id (str cid "-fx-" i) :name (pack/pack-text :en (:name sd))
+                                         :tier (:tier sd) :pack-ref (:id sd) :override? false})))
+                                  (get-in cls [:skills :fixed])))
+                bonus-sks   (vec (keep-indexed
+                                  (fn [i sk-id]
+                                    (when-let [sd (pack/skill-by-id pk sk-id)]
+                                      {:id (str cid "-bn-" i) :name (pack/pack-text :en (:name sd))
+                                       :tier (:tier sd) :pack-ref (:id sd) :override? false}))
+                                  (or (:bonus-skills w) [])))
+                all-sks     (into fixed-sks bonus-sks)
+                [l-d10 r2]  (dice/table-d10 r1)
+                loadout-e   (when-not (:forgo-loadout? w)
+                              (pack/entry-at (get-in pk [:tables :loadouts (keyword (:id cls))]) l-d10))
+                [t-d100 r3] (dice/d100 r2)
+                trinket-e   (pack/entry-at (get-in pk [:tables :trinkets]) (:value t-d100))
+                [p-d100 r4] (dice/d100 r3)
+                patch-e     (pack/entry-at (get-in pk [:tables :patches]) (:value p-d100))
+                base-ch     {:id cid :seat-id sid :claimable? false :status :active
+                             :name (if (str/blank? (:name w)) "Recruit" (:name w))
+                             :pronouns (or (:pronouns w) "they/them")
+                             :class-id (:id cls)
+                             :stats (:stats applied) :saves (:saves applied)
+                             :base-dice {:stats (:base-stats w) :saves (:base-saves w)}
+                             :overrides [] :traits []
+                             :health {:current (:max-health w) :max (:max-health w)}
+                             :wounds {:current 0 :max (:max-wounds applied)}
+                             :stress {:current 2 :min 2}
+                             :armor nil :bleeding 0 :death-save-in nil
+                             :skills all-sks :weapons [] :inventory [] :conditions []
+                             :credits (:total cr-r)
+                             :loadout (if (:forgo-loadout? w) :forgone :rolled)
+                             :trinket (pack/pack-text :en (:title trinket-e))
+                             :patch   (pack/pack-text :en (:title patch-e))
+                             :high-score 0 :notes ""}
+                [eff r5]    (if (and loadout-e (seq (:effects loadout-e)))
+                              (rules/apply-effects base-ch (:effects loadout-e) r4
+                                                   {:source :other :label "Loadout" :id-prefix (str cid "-ld")})
+                              [{:character base-ch} r4])
+                seat        {:id sid :display-name (str/upper-case (or (:callsign w) "CREW"))
+                             :role :player :connected? true :character-id cid}]
+            (ok (record-history (-> st2
+                                    (assoc :rng r5 :wizard nil)
+                                    (update :seats conj seat)
+                                    (update :characters conj (:character eff)))
+                                (str "Completed wizard for " (:name base-ch)) cmd))))))))
+
+(defn- handle-crew-toggle-skill [pk state cmd]
+  (let [ch (char-by-id state (:character-id cmd))
+        sd (pack/skill-by-id pk (:skill-id cmd))]
+    (cond
+      (nil? ch) (err :crew/not-found "Character not found")
+      (nil? sd) (err :skill/not-found "Skill not found in pack")
+      (and (get-in state [:room :settings :sheet-lock?]) (not (:warden? cmd)))
+      (err :sheet/locked "Sheet Lock is enabled; only the Warden may change skills")
+      :else
+      (let [owned?    (boolean (some #(= (:id sd) (:pack-ref %)) (:skills ch)))
+            owned-ids (set (keep :pack-ref (:skills ch)))]
+        (if owned?
+          (let [st' (update-char state (:id ch)
+                                 (fn [c] (assoc c :skills (filterv #(not= (:id sd) (:pack-ref %)) (:skills c)))))]
+            (ok (record-history st' (str (:name ch) " removed skill " (pack/pack-text :en (:name sd))) cmd)))
+          (if (and (not (:warden? cmd)) (not (rules/prereqs-met? sd owned-ids)))
+            (err :skill/prereq "Missing prerequisite skill")
+            (let [[sk-id st1] (next-id state "sk")
+                  new-sk {:id sk-id :name (pack/pack-text :en (:name sd))
+                          :tier (:tier sd) :pack-ref (:id sd)
+                          :override? (boolean (:override? cmd))}
+                  st2    (update-char st1 (:id ch) #(update % :skills conj new-sk))]
+              (ok (record-history st2 (str (:name ch) " learned " (:name new-sk)) cmd)))))))))
+
+(defn- handle-crew-adjust-stress [_pk state cmd]
+  (let [ch (char-by-id state (:character-id cmd))
+        n  (long (or (:amount cmd) 0))]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (if (>= n 0)
+        (let [{:keys [stress overflow]} (rules/gain-stress (:stress ch) n)
+              st1 (update-char state (:id ch) #(assoc % :stress stress))
+              st2 (if (pos? overflow)
+                    (let [[pid stp] (next-id st1 "pr")]
+                      (append-prompt stp {:id pid :kind :stress-overflow :character-id (:id ch)
+                                          :reason (str "Stress overflow +" overflow " past 20")
+                                          :payload {:amount overflow :key :sanity}
+                                          :ts (long (or (:clock-ms stp) 0))}))
+                    st1)]
+          (ok (record-history st2 (str (:name ch) " Stress +" n) cmd)))
+        (let [s'  (rules/relieve-stress (:stress ch) (- n))
+              st1 (update-char state (:id ch) #(assoc % :stress s'))]
+          (ok (record-history st1 (str (:name ch) " Stress " n) cmd)))))))
+
+(defn- handle-crew-recover [_pk state cmd]
+  (let [ch   (char-by-id state (:character-id cmd))
+        kind (or (:kind cmd) :health)
+        amt  (max 1 (long (or (:amount cmd) 1)))]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [st' (update-char
+                 state (:id ch)
+                 (fn [c]
+                   (cond
+                     (= :health kind)
+                     (update-in c [:health :current] #(min (long (get-in c [:health :max])) (+ (long %) amt)))
+                     (= :wound kind)
+                     (update-in c [:wounds :current] #(max 0 (- (long %) amt)))
+                     (= :bleeding kind)
+                     (assoc c :bleeding 0)
+                     :else c)))]
+        (ok (record-history st' (str (:name ch) " recovered " (name kind) " +" amt) cmd))))))
+
+(defn- handle-crew-fire [_pk state cmd]
+  (let [ch  (char-by-id state (:character-id cmd))
+        wid (:weapon-id cmd)]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [wpn (first (filter #(= wid (:id %)) (:weapons ch)))]
+        (cond
+          (nil? wpn) (err :weapon/not-found "Weapon not found")
+          (and (some? (:shots wpn)) (<= (long (:shots wpn)) 0))
+          (err :weapon/empty "Magazine empty — reload first")
+          :else
+          (let [st' (update-char state (:id ch)
+                                 (fn [c]
+                                   (assoc c :weapons
+                                          (mapv (fn [w]
+                                                  (if (and (= wid (:id w)) (some? (:shots w)))
+                                                    (update w :shots dec)
+                                                    w))
+                                                (:weapons c)))))]
+            (ok (record-history st' (str (:name ch) " fired " (:name wpn)) cmd))))))))
+
+(defn- handle-crew-reload [_pk state cmd]
+  (let [ch  (char-by-id state (:character-id cmd))
+        wid (:weapon-id cmd)]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [wpn (first (filter #(= wid (:id %)) (:weapons ch)))]
+        (cond
+          (nil? wpn) (err :weapon/not-found "Weapon not found")
+          (or (nil? (:capacity wpn)) (<= (long (or (:spare-mags wpn) 0)) 0))
+          (err :weapon/no-mags "No spare magazines")
+          :else
+          (let [st' (update-char state (:id ch)
+                                 (fn [c]
+                                   (assoc c :weapons
+                                          (mapv (fn [w]
+                                                  (if (= wid (:id w))
+                                                    (assoc w :shots (:capacity w) :spare-mags (dec (long (:spare-mags w))))
+                                                    w))
+                                                (:weapons c)))))]
+            (ok (record-history st' (str (:name ch) " reloaded " (:name wpn)) cmd))))))))
+
+(defn- handle-crew-remove-condition [_pk state cmd]
+  (let [ch (char-by-id state (:character-id cmd))]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [st' (update-char state (:id ch)
+                             #(assoc % :conditions (filterv (fn [x] (not= (:condition-id cmd) (:id x))) (:conditions %))))]
+        (ok (record-history st' (str "Removed condition on " (:name ch)) cmd))))))
+
+(defn- handle-crew-add-trait [_pk state cmd]
+  (let [ch (char-by-id state (:character-id cmd))]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [[tid st1] (next-id state "tr")
+            tr {:id tid :name (or (:name cmd) "Custom Trait")
+                :description (or (:description cmd) "")
+                :effect (or (:effect cmd) "")
+                :cost (or (:cost cmd) "")
+                :uses (:uses cmd) :used 0}
+            st2 (update-char st1 (:id ch) #(update % :traits (fn [xs] (conj (vec (or xs [])) tr))))]
+        (ok (record-history st2 (str "Added trait " (:name tr) " to " (:name ch)) cmd))))))
+
+(defn- handle-roll-check [_pk state cmd]
+  (let [ch   (char-by-id state (:character-id cmd))
+        kind (or (:kind cmd) :stat)
+        k    (:key cmd)
+        adv  (or (:advantage cmd) :none)]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [base-score (if (= :save kind)
+                         (long (get-in ch [:saves k] 0))
+                         (long (get-in ch [:stats k] 0)))
+            sk         (when-let [sk-id (:skill-id cmd)]
+                         (first (filter #(or (= sk-id (:id %)) (= sk-id (:pack-ref %))) (:skills ch))))
+            target     (rules/target-of base-score (:tier sk))
+            [res r1]   (rules/check target adv (:rng state))
+            cons-r     (rules/after-check (:stress ch) (:outcome res) k)
+            [rid st1]  (next-id (assoc state :rng r1) "roll")
+            vis        (or (:visibility cmd) (get-in state [:room :settings :default-roll-visibility] :public))
+            rlog       {:id rid :seat-id (:seat-id ch) :character-id (:id ch) :actor-name (:name ch)
+                        :kind kind :key k :label (str/upper-case (name k))
+                        :skill (when sk {:name (:name sk) :bonus (get rules/skill-bonus (:tier sk) 0)})
+                        :formula "1d100" :dice (:dice res) :kept (:kept res)
+                        :target target :advantage adv :total (:kept res)
+                        :outcome (:outcome res) :table-ref nil :visibility vis
+                        :demand-id (:demand-id cmd)
+                        :stress (- (long (:current (:stress cons-r))) (long (:current (:stress ch))))
+                        :ts (long (or (:clock-ms st1) 0))}
+            st2        (-> st1
+                           (update-char (:id ch) #(assoc % :stress (:stress cons-r)))
+                           (append-roll rlog))
+            st3        (if (:panic-due? cons-r)
+                         (let [[pid stp] (next-id st2 "pr")]
+                           (append-prompt stp {:id pid :kind :panic :character-id (:id ch)
+                                               :reason (str "Critical failure on " (name k) " — Panic Check due")
+                                               :payload {:source-roll-id rid} :ts (long (or (:clock-ms stp) 0))}))
+                         st2)
+            st4        (if-let [ov (:overflow cons-r)]
+                         (let [[pid stp] (next-id st3 "pr")]
+                           (append-prompt stp {:id pid :kind :stress-overflow :character-id (:id ch)
+                                               :reason (str "Stress overflow +" (:amount ov) " on " (name (:key ov)))
+                                               :payload ov :ts (long (or (:clock-ms stp) 0))}))
+                         st3)]
+        (ok (record-history st4 (str (:name ch) " " (name k) " rolled " (:kept res) "/" target " -> " (name (:outcome res))) cmd))))))
+
+(defn- handle-roll-rest [_pk state cmd]
+  (let [ch  (char-by-id state (:character-id cmd))
+        adv (or (:advantage cmd) :none)]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [[res r1]  (rules/rest-save (:saves ch) (:stress ch) adv (:rng state))
+            [rid st1] (next-id (assoc state :rng r1) "roll")
+            rlog      {:id rid :seat-id (:seat-id ch) :character-id (:id ch) :actor-name (:name ch)
+                       :kind :rest :key (:key res) :label (str "REST (" (str/upper-case (name (:key res))) ")")
+                       :skill nil :formula "1d100" :dice (get-in res [:roll :dice])
+                       :kept (get-in res [:roll :kept]) :target (:target res)
+                       :advantage adv :total (get-in res [:roll :kept])
+                       :outcome (get-in res [:roll :outcome]) :table-ref nil :visibility :public
+                       :demand-id (:demand-id cmd)
+                       :stress (- (long (:current (:stress res))) (long (:current (:stress ch))))
+                       :ts (long (or (:clock-ms st1) 0))}
+            st2       (-> st1
+                          (update-char (:id ch) #(assoc % :stress (:stress res)))
+                          (append-roll rlog))
+            st3       (if (:panic-due? res)
+                        (let [[pid stp] (next-id st2 "pr")]
+                          (append-prompt stp {:id pid :kind :panic :character-id (:id ch)
+                                              :reason "Critical failure on Rest Save — Panic Check due"
+                                              :payload {:source-roll-id rid} :ts (long (or (:clock-ms stp) 0))}))
+                        st2)]
+        (ok (record-history st3 (str (:name ch) " Rest Save -> " (name (get-in res [:roll :outcome]))) cmd))))))
+
+(defn- handle-roll-panic [pk state cmd]
+  (let [ch  (char-by-id state (:character-id cmd))
+        adv (or (:advantage cmd) :none)]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [stress-v  (long (get-in ch [:stress :current] 0))
+            [res r1]  (rules/panic-check stress-v adv (:rng state))
+            [rid st1] (next-id (assoc state :rng r1) "roll")
+            tbls      (pack/tables-of pk (get-in state [:room :settings]))
+            entry     (when (:entry res) (pack/entry-at (:panic tbls) (:entry res)))
+            rlog      {:id rid :seat-id (:seat-id ch) :character-id (:id ch) :actor-name (:name ch)
+                       :kind :panic :key :panic :label "PANIC CHECK"
+                       :skill nil :formula "1d20" :dice (:dice res) :kept (:kept res)
+                       :target stress-v :advantage adv :total (:kept res)
+                       :outcome (if (:held? res) :success :failure)
+                       :table-ref (when (:entry res) {:table :panic :entry (:entry res)})
+                       :visibility :public :demand-id (:demand-id cmd) :stress 0
+                       :ts (long (or (:clock-ms st1) 0))}
+            st2       (append-roll st1 rlog)
+            st3       (if (:held? res)
+                        st2
+                        (let [[pid stp] (next-id st2 "pr")
+                              page      (pack/book-page pk :panic)
+                              title     (if entry (pack/pack-text :en (:title entry)) (str "Book Panic #" (:entry res) (when page (str " (p." page ")"))))]
+                          (append-prompt stp {:id pid :kind :panic :character-id (:id ch)
+                                              :reason (str "PANIC [" (:entry res) "]: " title)
+                                              :payload {:entry (:entry res) :effects (vec (or (:effects entry) []))
+                                                        :title title :page page}
+                                              :source-roll-id rid :ts (long (or (:clock-ms stp) 0))})))]
+        (ok (record-history st3 (str (:name ch) " Panic Check " (:kept res) " vs " stress-v (if (:held? res) " HELD" " PANIC!")) cmd))))))
+
+(defn- handle-roll-free [_pk state cmd]
+  (let [fstr (str (or (:formula cmd) "1d100"))
+        f    (dice/parse-formula fstr)
+        adv  (or (:advantage cmd) :none)]
+    (if-not f
+      (err :dice/bad-formula (str "Invalid dice formula: " fstr))
+      (let [[res r1]  (dice/roll-formula-adv f adv (:rng state))
+            [rid st1] (next-id (assoc state :rng r1) "roll")
+            vis       (if (:hidden? cmd) :warden (or (:visibility cmd) :public))
+            rlog      {:id rid :seat-id "seat-warden" :character-id nil
+                       :actor-name (or (:actor-name cmd) "WARDEN")
+                       :kind :free :key nil :label fstr :skill nil
+                       :formula fstr :dice (:dice res) :kept (:total res)
+                       :target nil :advantage adv :total (:total res)
+                       :outcome nil :table-ref nil :visibility vis
+                       :demand-id nil :stress 0 :ts (long (or (:clock-ms st1) 0))}]
+        (ok (record-history (append-roll st1 rlog)
+                            (str "Rolled " fstr " = " (:total res)) cmd))))))
+
+(defn- apply-damage-to-char [pk state ch {:keys [amount formula wound-type anti-armor? cover-id mode]}]
+  (let [wtype (or wound-type :blunt)
+        [amt rng1]
+        (if (and formula (dice/parse-formula formula))
+          (let [[r res-rng] (dice/roll-formula (dice/parse-formula formula) (:rng state))]
+            [(:total r) res-rng])
+          [(max 0 (long (or amount 0))) (:rng state)])
+        cover    (when cover-id (pack/cover-by-id pk cover-id))
+        body     {:health (:health ch) :wounds (:wounds ch) :armor (:armor ch)}
+        [dres rng2] (rules/apply-damage body
+                                        {:amount amt :anti-armor? (boolean anti-armor?)
+                                         :cover cover :mode (or mode :normal)}
+                                        rng1)
+        st1      (-> state
+                     (assoc :rng rng2)
+                     (update-char (:id ch)
+                                  #(assoc % :health (:health dres) :wounds (:wounds dres) :armor (:armor dres))))
+        [rid st2] (next-id st1 "roll")
+        rlog     {:id rid :seat-id (:seat-id ch) :character-id (:id ch) :actor-name (:name ch)
+                  :kind :damage :key wtype
+                  :label (str "DMG " amt " " (str/upper-case (name wtype)))
+                  :skill nil :formula (or formula (str amt))
+                  :dice (vec (:wound-rolls dres)) :kept (:to-health dres)
+                  :target nil :advantage :none :total (:to-health dres)
+                  :outcome (if (:stopped-by dres) :success :failure)
+                  :table-ref (when (seq (:wound-rolls dres))
+                               {:table (keyword (str "wound-" (name wtype))) :entry (first (:wound-rolls dres))})
+                  :visibility :public :demand-id nil :stress 0 :ts (long (or (:clock-ms st2) 0))}
+        st3      (append-roll st2 rlog)
+        tbls     (pack/tables-of pk (get-in state [:room :settings]))
+        wtbl     (get-in tbls [:wounds wtype])
+        st4      (reduce (fn [acc wr]
+                           (let [[pid stp] (next-id acc "pr")
+                                 entry     (pack/entry-at wtbl wr)
+                                 page      (pack/book-page pk :wounds)
+                                 title     (if entry (pack/pack-text :en (:title entry))
+                                               (str "Book Wound " (name wtype) " #" wr (when page (str " (p." page ")"))))]
+                             (append-prompt stp {:id pid :kind :wound-effects :character-id (:id ch)
+                                                 :reason (str "WOUND (" (name wtype) " #" wr "): " title)
+                                                 :payload {:wound-type wtype :entry wr
+                                                           :effects (vec (or (:effects entry) []))
+                                                           :title title :page page}
+                                                 :source-roll-id rid :ts (long (or (:clock-ms stp) 0))})))
+                         st3
+                         (:wound-rolls dres))
+        st5      (if (some? (:death-save dres))
+                   (let [ds-rec {:character-id (:id ch) :result (:death-save dres)
+                                 :revealed? false :ts (long (or (:clock-ms st4) 0))}
+                         st-ds  (-> st4
+                                    (update :death-saves (fn [xs] (conj (filterv #(not= (:id ch) (:character-id %)) xs) ds-rec)))
+                                    (update-char (:id ch) #(assoc % :status :dying)))
+                         [pid stp] (next-id st-ds "pr")]
+                     (append-prompt stp {:id pid :kind :death-save :character-id (:id ch)
+                                         :reason (str "HIDDEN DEATH SAVE rolled for " (:name ch) " — CHECK VITALS to reveal")
+                                         :payload {:result (:death-save dres)}
+                                         :source-roll-id rid :ts (long (or (:clock-ms stp) 0))}))
+                   st4)]
+    [st5 dres]))
+
+(defn- handle-damage-apply [pk state cmd]
+  (let [ch (char-by-id state (:character-id cmd))]
+    (if-not ch
+      (err :crew/not-found "Character not found")
+      (let [[st' dres] (apply-damage-to-char pk state ch cmd)]
+        (ok (record-history st'
+                            (str (:name ch) " took " (:to-health dres) " dmg (" (count (:wound-rolls dres)) " wounds)")
+                            cmd))))))
+
+(defn- handle-prompt-confirm [pk state cmd]
+  (let [pid (:prompt-id cmd)
+        pr  (first (filter #(= pid (:id %)) (:prompts state)))]
+    (if-not pr
+      (err :prompt/not-found "Prompt not found")
+      (let [ch  (char-by-id state (:character-id pr))
+            st1 (assoc state :prompts (filterv #(not= pid (:id %)) (:prompts state)))]
+        (cond
+          (and ch (= :stress-overflow (:kind pr)))
+          (let [k   (get-in pr [:payload :key] :sanity)
+                amt (long (get-in pr [:payload :amount] 1))
+                st2 (update-char st1 (:id ch)
+                                 (fn [c]
+                                   (if (contains? #{:sanity :fear :body} k)
+                                     (update-in c [:saves k] #(max 0 (- (long %) amt)))
+                                     (update-in c [:stats k] #(max 0 (- (long %) amt))))))]
+            (ok (record-history st2 (str "Confirmed stress overflow on " (:name ch)) cmd)))
+
+          (and ch (= :death-save (:kind pr)))
+          (let [st2 (assoc st1 :death-saves
+                           (mapv #(if (= (:id ch) (:character-id %)) (assoc % :revealed? true) %)
+                                 (:death-saves st1)))
+                ds  (first (filter #(= (:id ch) (:character-id %)) (:death-saves st2)))
+                tbl (get-in (pack/tables-of pk (get-in st2 [:room :settings])) [:death])
+                ent (when ds (pack/entry-at tbl (:result ds)))
+                [eff r1] (if (and ent (seq (:effects ent)))
+                           (rules/apply-effects ch (:effects ent) (:rng st2)
+                                                {:source :wound :label (pack/pack-text :en (:title ent)) :id-prefix pid})
+                           [{:character ch} (:rng st2)])
+                st3 (-> st2 (assoc :rng r1) (update-char (:id ch) (constantly (:character eff))))]
+            (ok (record-history st3 (str "Revealed death save for " (:name ch)) cmd)))
+
+          (and ch (seq (get-in pr [:payload :effects])))
+          (let [src (if (= :panic (:kind pr)) :panic :wound)
+                [eff r1] (rules/apply-effects ch (get-in pr [:payload :effects]) (:rng st1)
+                                              {:source src :label (or (get-in pr [:payload :title]) "Effect")
+                                               :id-prefix pid})
+                st2 (-> st1 (assoc :rng r1) (update-char (:id ch) (constantly (:character eff))))
+                st3 (if (:death-save? eff)
+                      (let [[ds r2] (dice/table-d10 (:rng st2))]
+                        (-> st2
+                            (assoc :rng r2)
+                            (update :death-saves conj {:character-id (:id ch) :result ds :revealed? false
+                                                       :ts (long (or (:clock-ms st2) 0))})))
+                      st2)]
+            (ok (record-history st3 (str "Confirmed " (:reason pr)) cmd)))
+
+          :else
+          (ok (record-history st1 (str "Resolved prompt: " (:reason pr)) cmd)))))))
+
+(defn- handle-prompt-dismiss [_pk state cmd]
+  (let [pid (:prompt-id cmd)]
+    (ok (record-history (assoc state :prompts (filterv #(not= pid (:id %)) (:prompts state)))
+                        "Dismissed prompt" cmd))))
+
+(defn- handle-death-save-reveal [_pk state cmd]
+  (let [cid (:character-id cmd)
+        st' (assoc state :death-saves
+                   (mapv #(if (= cid (:character-id %)) (assoc % :revealed? true) %)
+                         (:death-saves state)))]
+    (ok (record-history st' (str "Revealed death save for " cid) cmd))))
+
+(defn- handle-demand-issue [_pk state cmd]
+  (let [[did st1] (next-id state "dem")
+        sids (vec (or (:seat-ids cmd)
+                      (map :id (filter #(= :player (:role %)) (:seats state)))))
+        dem  {:id did :seat-ids sids
+              :request {:kind (or (:kind cmd) :save)
+                        :key  (or (:key cmd) :fear)
+                        :skill-allowed? (boolean (or (:skill-allowed? cmd) true))
+                        :advantage (or (:advantage cmd) :none)
+                        :label (or (:label cmd) (str/upper-case (name (or (:key cmd) :fear))))}
+              :done-by []
+              :ts (long (or (:clock-ms st1) 0))}]
+    (ok (record-history (update st1 :demands conj dem)
+                        (str "Demanded " (get-in dem [:request :label]) " from " (count sids) " seat(s)") cmd))))
+
+(defn- handle-encounter-start [_pk state cmd]
+  (ok (record-history (assoc state :encounter {:active? true :round 1})
+                      "Started encounter (Round 1)" cmd)))
+
+(defn- handle-encounter-next-round [pk state cmd]
+  (if-not (get-in state [:encounter :active?])
+    (err :encounter/inactive "No active encounter")
+    (let [r-next (inc (long (get-in state [:encounter :round] 0)))
+          st0    (assoc-in state [:encounter :round] r-next)
+          ;; Apply bleeding (bypass) & decrement death-save-in countdowns
+          st1    (reduce
+                  (fn [acc ch]
+                    (if (contains? #{:dead :retired} (:status ch))
+                      acc
+                      (let [acc1 (if (pos? (long (or (:bleeding ch) 0)))
+                                   (first (apply-damage-to-char pk acc ch
+                                                                {:amount (:bleeding ch)
+                                                                 :wound-type :bleeding
+                                                                 :mode :bypass}))
+                                   acc)
+                            ch'  (char-by-id acc1 (:id ch))
+                            dsi  (:death-save-in ch')]
+                        (if (some? dsi)
+                          (let [rem-r (dec (long dsi))]
+                            (if (<= rem-r 0)
+                              (let [[ds r2] (dice/table-d10 (:rng acc1))
+                                    [pid stp] (next-id (assoc acc1 :rng r2) "pr")]
+                                (-> stp
+                                    (update-char (:id ch) #(assoc % :death-save-in nil :status :dying))
+                                    (update :death-saves conj {:character-id (:id ch) :result ds :revealed? false
+                                                               :ts (long (or (:clock-ms stp) 0))})
+                                    (append-prompt {:id pid :kind :death-save :character-id (:id ch)
+                                                    :reason (str "Death save countdown expired for " (:name ch))
+                                                    :payload {:result ds} :ts (long (or (:clock-ms stp) 0))})))
+                              (update-char acc1 (:id ch) #(assoc % :death-save-in rem-r))))
+                          acc1))))
+                  st0
+                  (:characters st0))]
+      (ok (record-history st1 (str "Advanced to Encounter Round " r-next) cmd)))))
+
+(defn- handle-encounter-end [_pk state cmd]
+  (ok (record-history (assoc state :encounter {:active? false :round 0})
+                      "Ended encounter" cmd)))
+
+;; ---------- Map, Zones, Doors, Tokens, Decks ----------
+
+(defn- handle-map-load-starter [_pk state cmd]
+  (let [m (pack/starter-map-by-id (:map-id cmd))]
+    (if-not m
+      (err :map/not-found (str "Starter map not found: " (:map-id cmd)))
+      (let [parts   (starter-map->room-parts m)
+            shelved (if (:map state)
+                      (conj (vec (or (:decks state) []))
+                            {:map (:map state) :zones (:zones state) :tokens (:tokens state)})
+                      (vec (or (:decks state) [])))]
+        (ok (record-history (assoc state
+                                   :map (:map parts)
+                                   :zones (:zones parts)
+                                   :tokens (:tokens parts)
+                                   :decks shelved)
+                            (str "Loaded deckplan " (:name m)) cmd))))))
+
+(defn- handle-map-reveal-zone [_pk state cmd]
+  (let [zids (set (or (:zone-ids cmd) (when (:zone-id cmd) [(:zone-id cmd)])))
+        rev? (boolean (:revealed? cmd))
+        zs'  (mapv #(if (contains? zids (:id %)) (assoc % :revealed? rev?) %) (:zones state))]
+    (ok (record-history (assoc state :zones zs')
+                        (str (if rev? "Revealed " "Hid ") (count zids) " zone(s)") cmd))))
+
+(defn- handle-map-reveal-all [_pk state cmd]
+  (let [rev? (boolean (:revealed? cmd))]
+    (ok (record-history (assoc state :zones (mapv #(assoc % :revealed? rev?) (:zones state)))
+                        (if rev? "Revealed all zones" "Hid all zones") cmd))))
+
+(defn- handle-map-toggle-door [_pk state cmd]
+  (let [tid (:token-id cmd)
+        tok (first (filter #(= tid (:id %)) (:tokens state)))]
+    (if-not (and tok (:door tok))
+      (err :door/not-found "Door token not found")
+      (let [cur   (get-in tok [:door :state])
+            nxt   (or (:state cmd)
+                      (cond (= :closed cur) :open
+                            (= :open cur)   :locked
+                            :else           :closed))
+            toks' (mapv #(if (= tid (:id %)) (assoc-in % [:door :state] nxt) %) (:tokens state))
+            zid   (get-in tok [:door :zone-id])
+            zs'   (if (and (= :open nxt) zid)
+                    (mapv #(if (= zid (:id %)) (assoc % :revealed? true) %) (:zones state))
+                    (:zones state))]
+        (ok (record-history (assoc state :tokens toks' :zones zs')
+                            (str (:label tok) " -> " (str/upper-case (name nxt))) cmd))))))
+
+(defn- handle-map-move-token [_pk state cmd]
+  (let [tid (:token-id cmd)
+        x   (double (:x cmd))
+        y   (double (:y cmd))
+        toks' (mapv #(if (= tid (:id %)) (assoc % :x x :y y) %) (:tokens state))]
+    (ok (record-history (assoc state :tokens toks')
+                        (str "Moved token " tid) cmd))))
+
+(defn- handle-map-toggle-token-hidden [_pk state cmd]
+  (let [tid (:token-id cmd)
+        toks' (mapv #(if (= tid (:id %)) (update % :hidden? not) %) (:tokens state))]
+    (ok (record-history (assoc state :tokens toks')
+                        (str "Toggled visibility for token " tid) cmd))))
+
+(defn- handle-map-switch-deck [_pk state cmd]
+  (let [did  (:deck-id cmd)
+        deck (first (filter #(= did (get-in % [:map :id])) (:decks state)))]
+    (if-not deck
+      (err :deck/not-found "Shelved deck not found")
+      (let [rest-decks (filterv #(not= did (get-in % [:map :id])) (:decks state))
+            decks'     (if (:map state)
+                         (conj rest-decks {:map (:map state) :zones (:zones state) :tokens (:tokens state)})
+                         rest-decks)]
+        (ok (record-history (assoc state
+                                   :map (:map deck) :zones (:zones deck) :tokens (:tokens deck)
+                                   :decks decks')
+                            (str "Switched to deck " (get-in deck [:map :name])) cmd))))))
+
+;; ---------- Puzzles ----------
+
+(defn- update-run [state rid f]
+  (assoc state :puzzle-runs (mapv #(if (= rid (:id %)) (f %) %) (:puzzle-runs state))))
+
+(defn- handle-puzzle-arm [_pk state cmd]
+  (let [p (first (filter #(= (:puzzle-id cmd) (:id %)) (:puzzles state)))]
+    (if-not p
+      (err :puzzle/not-found "Puzzle template not found")
+      (let [[rid st1]  (next-id state "run")
+            solver-sid (or (:solver-seat-id cmd)
+                           (:id (first (filter #(= :player (:role %)) (:seats state))))
+                           "seat-1")
+            watchers   (vec (or (:watcher-seat-ids cmd)
+                                (map :id (filter #(and (= :player (:role %)) (not= solver-sid (:id %)))
+                                                 (:seats state)))))
+            [run rng'] (puz/deal-puzzle p
+                                        {:run-id rid :solver-seat-id solver-sid
+                                         :watcher-seat-ids watchers
+                                         :clue-seat-ids (vec (or (:clue-seat-ids cmd) []))
+                                         :now-ms (long (or (:clock-ms st1) 0))
+                                         :fresh? (boolean (:fresh? cmd))}
+                                        (:rng st1))]
+        (ok (record-history (-> st1 (assoc :rng rng') (update :puzzle-runs conj run))
+                            (str "Armed puzzle " (:name p)) cmd))))))
+
+(defn- handle-puzzle-move [_pk state cmd]
+  (let [run (first (filter #(= (:run-id cmd) (:id %)) (:puzzle-runs state)))]
+    (if-not run
+      (err :puzzle/run-not-found "Puzzle run not found")
+      (let [res (puz/judge-move run (:input cmd) (long (or (:clock-ms state) 0)))]
+        (if (not= :ok (first res))
+          (err (:code (second res)) (:msg (second res)))
+          (let [run' (second res)
+                st'  (update-run state (:id run) (constantly run'))]
+            (ok (record-history st'
+                                (str "Puzzle " (:name run) " move '" (:input cmd) "'"
+                                     (when (:result run') (str " -> " (str/upper-case (name (:result run'))))))
+                                cmd))))))))
+
+(defn- handle-puzzle-feel-dial [_pk state cmd]
+  (let [run (first (filter #(= (:run-id cmd) (:id %)) (:puzzle-runs state)))]
+    (if-not run
+      (err :puzzle/run-not-found "Puzzle run not found")
+      (let [res (puz/feel-dial run (:dial cmd) (:value cmd) (long (or (:clock-ms state) 0)))]
+        (if (not= :ok (first res))
+          (err (:code (second res)) (:msg (second res)))
+          (ok (record-history (update-run state (:id run) (constantly (second res)))
+                              (str "Turned dial #" (:dial cmd) " to " (:value cmd)) cmd)))))))
+
+(defn- handle-puzzle-hint [_pk state cmd]
+  (let [run (first (filter #(= (:run-id cmd) (:id %)) (:puzzle-runs state)))]
+    (if-not run
+      (err :puzzle/run-not-found "Puzzle run not found")
+      (if-let [[run' rng'] (puz/hint-run run (:rng state))]
+        (ok (record-history (-> state (assoc :rng rng') (update-run (:id run) (constantly run')))
+                            (str "Hint given on " (:name run)) cmd))
+        (err :puzzle/no-hints "No hints left for this run")))))
+
+(defn- handle-puzzle-control [_pk state cmd]
+  (let [run (first (filter #(= (:run-id cmd) (:id %)) (:puzzle-runs state)))
+        now (long (or (:clock-ms state) 0))
+        act (:action cmd)]
+    (if-not run
+      (err :puzzle/run-not-found "Puzzle run not found")
+      (cond
+        (= :close act)
+        (ok (record-history (assoc state :puzzle-runs (filterv #(not= (:id run) (:id %)) (:puzzle-runs state)))
+                            (str "Closed puzzle run " (:name run)) cmd))
+
+        (= :pause act)
+        (ok (record-history (update-run state (:id run) #(puz/step-run % {:paused? (not (:paused? %))} now))
+                            (str "Toggled pause on " (:name run)) cmd))
+
+        (= :shift-clock act)
+        (ok (record-history (update-run state (:id run) #(puz/shift-clock % (long (or (:by-ms cmd) 30000)) now))
+                            (str "Shifted puzzle clock on " (:name run)) cmd))
+
+        (= :force-solve act)
+        (ok (record-history (update-run state (:id run) #(puz/end-run % :solved now))
+                            (str "Forced OPEN on " (:name run)) cmd))
+
+        (= :force-fail act)
+        (ok (record-history (update-run state (:id run) #(puz/end-run % :failed now))
+                            (str "Forced FAIL on " (:name run)) cmd))
+
+        (= :give-up-ask act)
+        (ok (record-history (update-run state (:id run) #(assoc % :quit :asked))
+                            (str "Solver requested GIVE UP on " (:name run)) cmd))
+
+        (= :give-up-allow act)
+        (ok (record-history (update-run state (:id run) #(puz/end-run % :abandoned now))
+                            (str "Allowed GIVE UP on " (:name run)) cmd))
+
+        :else
+        (err :puzzle/unknown-action "Unknown puzzle control action")))))
+
+;; ---------- Comms, Mail, Events, Timers, Env, Notes, Safety, Saves ----------
+
+(defn- handle-comms-create-channel [_pk state cmd]
+  (let [[cid st1] (next-id state "chan")
+        ch {:id cid :name (if (str/blank? (:name cmd)) "PRIVATE LINE" (str/upper-case (:name cmd)))
+            :member-ids (vec (or (:member-ids cmd) (map :id (:seats state))))
+            :open? true}]
+    (ok (record-history (update st1 :channels conj ch)
+                        (str "Opened channel " (:name ch)) cmd))))
+
+(defn- handle-comms-send [_pk state cmd]
+  (let [body (str/trim (str (or (:body cmd) "")))]
+    (if (str/blank? body)
+      (err :comms/empty "Message body cannot be empty")
+      (let [[mid st1] (next-id state "msg")
+            msg {:id mid
+                 :channel-id (:channel-id cmd)
+                 :to-seat-id (:to-seat-id cmd)
+                 :from-seat-id (or (:from-seat-id cmd) "seat-warden")
+                 :from-name (or (:from-name cmd) "WARDEN")
+                 :body body
+                 :sent-at (long (or (:clock-ms st1) 0))}]
+        (ok (record-history (update st1 :messages conj msg)
+                            (str "Comms from " (:from-name msg)) cmd))))))
+
+(defn- handle-mail-send [_pk state cmd]
+  (let [subj (str/trim (str (or (:subject cmd) "")))
+        to   (vec (or (:to-character-ids cmd) (map :id (:characters state))))]
+    (if (or (str/blank? subj) (empty? to))
+      (err :mail/invalid "Mail requires subject and at least one recipient")
+      (let [[mid st1] (next-id state "mail")
+            mail {:id mid :to-character-ids to
+                  :from (or (:from cmd) "SHIP-SYSTEM")
+                  :subject subj :body (or (:body cmd) "")
+                  :sent-at (long (or (:clock-ms st1) 0)) :read-by []}]
+        (ok (record-history (update st1 :mails conj mail)
+                            (str "Sent mail: " subj) cmd))))))
+
+(defn- handle-mail-read [_pk state cmd]
+  (let [mid (:mail-id cmd)
+        cid (:character-id cmd)
+        ms' (mapv (fn [m]
+                    (if (and (= mid (:id m)) (not (some #(= cid %) (:read-by m))))
+                      (update m :read-by conj cid)
+                      m))
+                  (:mails state))]
+    (ok (assoc state :mails ms'))))
+
+(defn- handle-event-fire [pk state cmd]
+  (let [preset (when-let [tk (:template-key cmd)] (pack/event-preset-by-key pk tk))
+        loc    (or (:locale cmd) :en)
+        [eid st1] (next-id state "ev")
+        ev     {:id           eid
+                :template-key (or (:template-key cmd) "custom")
+                :headline     (or (:headline cmd) (when preset (pack/pack-text loc (:headline preset))) "SHIP ALERT")
+                :subline      (or (:subline cmd)  (when preset (pack/pack-text loc (:subline preset))) "")
+                :body         (or (:body cmd)     (when preset (pack/pack-text loc (:body preset))) "")
+                :mode         (or (:mode cmd)     (:mode preset) :takeover)
+                :severity     (or (:severity cmd) (:severity preset) :warn)
+                :target       (or (:target cmd) :all)
+                :ts           (long (or (:clock-ms st1) 0))}
+        st2    (update st1 :events conj ev)
+        ;; ATM-04: apply preset environment override when present
+        st3    (if-let [pe (:env preset)]
+                 (let [readings (:readings pe)]
+                   (if (and (= :zone (:scope pe)) (:zone-id cmd))
+                     (assoc st2 :zones
+                            (mapv #(if (= (:zone-id cmd) (:id %))
+                                     (assoc % :env (merge (or (:env %) (:env st2)) readings))
+                                     %)
+                                  (:zones st2)))
+                     (update st2 :env merge readings)))
+                 st2)]
+    (ok (record-history st3 (str "Event: " (:headline ev)) cmd))))
+
+(defn- handle-timer-start [_pk state cmd]
+  (let [[tid st1] (next-id state "tmr")
+        dur (max 10000 (long (or (:duration-ms cmd) 300000)))
+        now (long (or (:clock-ms st1) 0))
+        tmr {:id tid :label (or (:label cmd) "COUNTDOWN")
+             :ends-at (+ now dur) :remaining-ms dur :duration-ms dur
+             :visibility (or (:visibility cmd) :all)
+             :state :running}]
+    (ok (record-history (update st1 :timers conj tmr)
+                        (str "Started timer " (:label tmr)) cmd))))
+
+(defn- handle-timer-control [_pk state cmd]
+  (let [tid (:timer-id cmd)
+        act (:action cmd)]
+    (if (= :stop act)
+      (ok (record-history (assoc state :timers (filterv #(not= tid (:id %)) (:timers state)))
+                          "Stopped timer" cmd))
+      (ok (record-history (assoc state :timers
+                                 (mapv (fn [t]
+                                         (if (= tid (:id t))
+                                           (assoc t :state (if (= :running (:state t)) :paused :running))
+                                           t))
+                                       (:timers state)))
+                          "Toggled timer pause" cmd)))))
+
+(defn- handle-env-set [_pk state cmd]
+  (let [patch (dissoc cmd :type :zone-id)]
+    (if-let [zid (:zone-id cmd)]
+      (ok (record-history (assoc state :zones
+                                 (mapv #(if (= zid (:id %))
+                                          (assoc % :env (merge (or (:env %) (:env state)) patch))
+                                          %)
+                                       (:zones state)))
+                          (str "Updated zone env " zid) cmd))
+      (ok (record-history (update state :env merge patch)
+                          "Updated ship environment" cmd)))))
+
+(defn- handle-note-add [_pk state cmd]
+  (let [[nid st1] (next-id state "note")
+        n {:id nid :name (or (:name cmd) (str "NOTE " (inc (count (:notes state)))))
+           :text (or (:text cmd) "")}]
+    (ok (record-history (update st1 :notes conj n)
+                        (str "Added note " (:name n)) cmd))))
+
+(defn- handle-note-update [_pk state cmd]
+  (let [nid (:note-id cmd)]
+    (ok (assoc state :notes
+               (mapv (fn [n]
+                       (if (= nid (:id n))
+                         (cond-> n
+                           (some? (:name cmd)) (assoc :name (:name cmd))
+                           (some? (:text cmd)) (assoc :text (:text cmd)))
+                         n))
+                     (:notes state))))))
+
+(defn- handle-note-remove [_pk state cmd]
+  (let [nid (:note-id cmd)]
+    (ok (record-history (assoc state :notes (filterv #(not= nid (:id %)) (:notes state)))
+                        "Removed note" cmd))))
+
+(defn- handle-safety-signal [_pk state cmd]
+  ;; SAF-01: no actor/sender field by construction!
+  (let [[sid st1] (next-id state "saf")
+        sig {:id sid :kind (or (:kind cmd) :x) :note (or (:note cmd) "")
+             :ts (long (or (:clock-ms st1) 0)) :ack nil}]
+    (ok (record-history (update-in st1 [:safety :signals] conj sig)
+                        (str "Anonymous safety signal: " (str/upper-case (name (:kind sig)))) cmd))))
+
+(defn- handle-safety-ack [_pk state cmd]
+  (let [sid (:signal-id cmd)
+        ack (or (:ack cmd) :skipped)]
+    (ok (record-history (update-in state [:safety :signals]
+                                   (fn [xs] (mapv #(if (= sid (:id %)) (assoc % :ack ack) %) xs)))
+                        (str "Acknowledged safety signal (" (name ack) ")") cmd))))
+
+(defn- handle-safety-checkin [_pk state cmd]
+  (let [act (:action cmd)]
+    (cond
+      (= :open act)
+      (let [[cid st1] (next-id state "chk")]
+        (ok (record-history (assoc-in st1 [:safety :checkin]
+                                      {:id cid :ts (long (or (:clock-ms st1) 0)) :green 0 :amber 0 :red 0})
+                            "Opened anonymous safety check-in" cmd)))
+      (= :vote act)
+      (if-not (get-in state [:safety :checkin])
+        (err :safety/no-checkin "No open safety check-in")
+        (let [lvl (or (:level cmd) :green)]
+          (ok (update-in state [:safety :checkin lvl] inc))))
+      (= :close act)
+      (ok (record-history (assoc-in state [:safety :checkin] nil)
+                          "Closed safety check-in" cmd))
+      :else
+      (err :safety/unknown-action "Unknown check-in action"))))
+
+(defn- handle-safety-lists [_pk state cmd]
+  (ok (record-history (cond-> state
+                        (some? (:lines cmd)) (assoc-in [:safety :lines] (vec (:lines cmd)))
+                        (some? (:veils cmd)) (assoc-in [:safety :veils] (vec (:veils cmd))))
+                      "Updated Lines & Veils" cmd)))
+
+(defn- handle-save-mark [_pk state cmd]
+  (let [[sid st1] (next-id state "save")
+        sp {:id sid
+            :name (if (str/blank? (:name cmd)) (str "SAVE #" (inc (count (:saves state)))) (:name cmd))
+            :at (long (or (:clock-ms st1) 0))
+            :session (long (get-in st1 [:room :session] 0))
+            :snapshot (select-keys st1 [:seats :characters :death-saves :prompts :map :zones :tokens :env :channels :encounter :messages :decks])}]
+    (ok (record-history (update st1 :saves conj sp)
+                        (str "Marked save point: " (:name sp)) cmd))))
+
+(defn- handle-save-restore [_pk state cmd]
+  (let [sp (first (filter #(= (:save-id cmd) (:id %)) (:saves state)))]
+    (if-not sp
+      (err :save/not-found "Save point not found")
+      (ok (record-history (merge state (:snapshot sp))
+                          (str "Restored save point: " (:name sp)) cmd)))))
+
+(defn- handle-replay-resume [_pk state cmd]
+  (let [idx  (long (or (:index cmd) 0))
+        hist (vec (or (:history state) []))]
+    (if (or (< idx 0) (>= idx (count hist)))
+      (err :replay/out-of-bounds "Replay index out of bounds")
+      (let [entry (nth hist idx)
+            snap  (:snapshot entry)]
+        (ok (record-history (assoc snap :saves (:saves state) :history (subvec hist 0 (inc idx)))
+                            (str "Resumed from replay #" (:seq entry)) cmd))))))
+
+(declare step)
+
+(defn- handle-command-exec [pk state cmd]
+  (let [parsed (cmdline/parse-command (:line cmd) state)]
+    (if (:error parsed)
+      (err :command/parse (str "Command error " (name (:error parsed))
+                               (when (:word parsed) (str " at '" (:word parsed) "'"))))
+      (let [t (:t parsed)]
+        (cond
+          (= :roll t)
+          (step pk state {:type :roll/free :formula (:formula parsed) :hidden? (boolean (:hidden? parsed))})
+
+          (= :reveal t)
+          (step pk state {:type :map/reveal-zone :zone-ids (:zone-ids parsed) :revealed? (:revealed? parsed)})
+
+          (= :stress t)
+          (reduce (fn [acc cid]
+                    (if (= :valid (first acc))
+                      (step pk (second acc) {:type :crew/adjust-stress :character-id cid :amount (:amount parsed)})
+                      acc))
+                  (ok state)
+                  (:ids parsed))
+
+          (= :dmg t)
+          (reduce (fn [acc cid]
+                    (if (= :valid (first acc))
+                      (step pk (second acc)
+                            (cond-> {:type :damage/apply :character-id cid
+                                     :wound-type (or (:wound-type parsed) :blunt)}
+                              (:amount parsed)  (assoc :amount (:amount parsed))
+                              (:formula parsed) (assoc :formula (:formula parsed))
+                              (and (nil? (:amount parsed)) (nil? (:formula parsed))) (assoc :amount 5)))
+                      acc))
+                  (ok state)
+                  (:ids parsed))
+
+          (= :panic t)
+          (let [cids (if (= :all (:ids parsed))
+                       (mapv :id (filter #(not (contains? #{:dead :retired} (:status %))) (:characters state)))
+                       (:ids parsed))]
+            (reduce (fn [acc cid]
+                      (if (= :valid (first acc))
+                        (step pk (second acc) {:type :roll/panic :character-id cid})
+                        acc))
+                    (ok state)
+                    cids))
+
+          (= :demand t)
+          (let [sids (if (= :all (:ids parsed))
+                       (mapv :id (filter #(= :player (:role %)) (:seats state)))
+                       (vec (keep #(:seat-id (char-by-id state %)) (:ids parsed))))
+                k    (or (:key parsed) :fear)
+                kind (cond (= :rest k) :rest
+                           (contains? #{:sanity :fear :body} k) :save
+                           :else :stat)]
+            (step pk state {:type :demand/issue :seat-ids sids :kind kind :key k}))
+
+          :else
+          (err :command/unsupported "Unsupported command"))))))
+
+(def ^:private command-handlers
+  {:room/settings           handle-room-settings
+   :session/start           handle-session-start
+   :session/end             handle-session-end
+   :crew/quick-create       handle-crew-quick-create
+   :wizard/start            handle-wizard-start
+   :wizard/update           handle-wizard-update
+   :wizard/commit           handle-wizard-commit
+   :crew/toggle-skill       handle-crew-toggle-skill
+   :crew/adjust-stress      handle-crew-adjust-stress
+   :crew/recover            handle-crew-recover
+   :crew/fire-weapon        handle-crew-fire
+   :crew/reload-weapon      handle-crew-reload
+   :crew/remove-condition   handle-crew-remove-condition
+   :crew/add-trait          handle-crew-add-trait
+   :roll/check              handle-roll-check
+   :roll/rest               handle-roll-rest
+   :roll/panic              handle-roll-panic
+   :roll/free               handle-roll-free
+   :damage/apply            handle-damage-apply
+   :prompt/confirm          handle-prompt-confirm
+   :prompt/dismiss          handle-prompt-dismiss
+   :death-save/reveal       handle-death-save-reveal
+   :demand/issue            handle-demand-issue
+   :encounter/start         handle-encounter-start
+   :encounter/next-round    handle-encounter-next-round
+   :encounter/end           handle-encounter-end
+   :map/load-starter        handle-map-load-starter
+   :map/reveal-zone         handle-map-reveal-zone
+   :map/reveal-all          handle-map-reveal-all
+   :map/toggle-door         handle-map-toggle-door
+   :map/move-token          handle-map-move-token
+   :map/toggle-token-hidden handle-map-toggle-token-hidden
+   :map/switch-deck         handle-map-switch-deck
+   :puzzle/arm              handle-puzzle-arm
+   :puzzle/move             handle-puzzle-move
+   :puzzle/feel-dial        handle-puzzle-feel-dial
+   :puzzle/hint             handle-puzzle-hint
+   :puzzle/control          handle-puzzle-control
+   :comms/create-channel    handle-comms-create-channel
+   :comms/send              handle-comms-send
+   :mail/send               handle-mail-send
+   :mail/read               handle-mail-read
+   :event/fire              handle-event-fire
+   :timer/start             handle-timer-start
+   :timer/control           handle-timer-control
+   :env/set                 handle-env-set
+   :note/add                handle-note-add
+   :note/update             handle-note-update
+   :note/remove             handle-note-remove
+   :safety/signal           handle-safety-signal
+   :safety/ack              handle-safety-ack
+   :safety/checkin          handle-safety-checkin
+   :safety/lists            handle-safety-lists
+   :save/mark               handle-save-mark
+   :save/restore            handle-save-restore
+   :replay/resume           handle-replay-resume
+   :command/exec            handle-command-exec})
+
+(defn step
+  "Unified pure transition function `(step pack state cmd) -> [:valid s'] | [:invalid err]`."
+  [pk state cmd]
+  (if-let [h (get command-handlers (:type cmd))]
+    (h pk state cmd)
+    (err :engine/unknown-command (str "Unknown command type: " (pr-str (:type cmd))))))
+
+;; ---------- Room EDN Save / Load ----------
+
+(defn room->edn-payload [state]
+  {:format :atlas-9000/room
+   :version 1
+   :state state})
+
+(defn edn-payload->room [payload]
+  (if (and (map? payload)
+           (= :atlas-9000/room (:format payload))
+           (map? (:state payload))
+           (map? (get-in payload [:state :room])))
+    (ok (:state payload))
+    (err :room/invalid-file "Invalid 4TL45-9000 EDN room file")))

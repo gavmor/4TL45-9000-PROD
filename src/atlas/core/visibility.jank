@@ -1,0 +1,200 @@
+(ns atlas.core.visibility
+  "Fail-closed fog-of-war visibility filter (PRD §10.8).
+   The Warden sees authoritative RoomState; a Crew Terminal (`{:role :player :seat-id ...}`)
+   receives ONLY what that player is permitted to know:
+     - own character full sheet, crewmates as roster-only summaries (no stats/notes/overrides)
+     - revealed zones only; map name hidden until >=1 zone is revealed
+     - non-hidden tokens; props inside hidden zones stripped (except in-wall doors/windows);
+       door target `:zone-id`, `:blind?`, and `:puzzle-id` stripped (`:access? true` only)
+     - public rolls only, revealed death saves only, own channels/messages/mails only
+     - public timers only; Warden notes, saves, shelved decks, puzzle library, puzzle secrets,
+       puzzle outcomes, safety suggestions, and safety check-in tallies ALL stripped."
+  (:require [clojure.string :as str]))
+
+(defn lockable-kind? [kind]
+  (and (not= :crew kind) (not= :npc kind)))
+
+(defn inside-polygon?
+  "Ray-casting point-in-polygon test (`p` is `{:x :y}`, `poly` is vector of `{:x :y}`)."
+  [p poly]
+  (let [n  (count poly)
+        px (double (:x p))
+        py (double (:y p))]
+    (if (< n 3)
+      false
+      (loop [i 0 j (dec n) inside false]
+        (if (>= i n)
+          inside
+          (let [a  (nth poly i)
+                b  (nth poly j)
+                ay (double (:y a))
+                by (double (:y b))
+                ax (double (:x a))
+                bx (double (:x b))
+                cross? (and (not= (> ay py) (> by py))
+                            (< px (+ ax (/ (* (- bx ax) (- py ay)) (- by ay)))))]
+            (recur (inc i) i (if cross? (not inside) inside))))))))
+
+(defn roster-of
+  "Reduces a crewmate's character sheet to public roster fields only (PRD §10.8)."
+  [c]
+  (let [arm (when-let [a (:armor c)]
+              (select-keys a [:name :ap :dr :destroyed?]))]
+    (-> (select-keys c [:id :seat-id :claimable? :status :name :pronouns
+                        :class-id :health :wounds :stress :bleeding
+                        :conditions :high-score])
+        (assoc :armor arm :roster? true))))
+
+(defn- character-for [c viewer]
+  (if (= (:seat-id c) (:seat-id viewer))
+    c
+    (roster-of c)))
+
+(defn- in-wall-icon? [icon]
+  (let [s (str (or icon ""))]
+    (or (= s "obj.door")
+        (= s "obj.door_double")
+        (= s "obj.door_slide")
+        (= s "obj.window"))))
+
+(defn shown-token?
+  "True when a player may see token `tok`: not hidden, and for non-wall props,
+   either outside all zones or inside at least one revealed zone."
+  [tok state]
+  (cond
+    (:hidden? tok)
+    false
+
+    (or (not= :prop (:kind tok)) (in-wall-icon? (:icon tok)))
+    true
+
+    :else
+    (let [around (filter (fn [z]
+                           (and (= (:map-id z) (:map-id tok))
+                                (inside-polygon? tok (:polygon z))))
+                         (:zones state))]
+      (or (empty? around)
+          (boolean (some :revealed? around))))))
+
+(defn- token-for [tok state]
+  (let [has-puzzle? (and (lockable-kind? (:kind tok))
+                         (some? (:puzzle-id tok))
+                         (some #(= (:puzzle-id tok) (:id %)) (:puzzles state)))
+        door'       (when-let [d (:door tok)]
+                      (assoc d :zone-id nil))]
+    (cond-> (dissoc tok :blind? :puzzle-id)
+      door'       (assoc :door door')
+      has-puzzle? (assoc :access? true))))
+
+(defn- map-for [m zones]
+  (when m
+    (let [any-open? (boolean (some #(and (:revealed? %) (= (:map-id %) (:id m))) zones))]
+      (assoc m :name (if any-open? (:name m) "")))))
+
+(defn- can-see-channel? [ch viewer]
+  (boolean (some #(= % (:seat-id viewer)) (:member-ids ch))))
+
+(defn- can-see-message? [msg viewer channels]
+  (or (= (:from-seat-id msg) (:seat-id viewer))
+      (= (:to-seat-id msg) (:seat-id viewer))
+      (and (some? (:channel-id msg))
+           (boolean (some #(and (= (:id %) (:channel-id msg))
+                                (can-see-channel? % viewer))
+                          channels)))))
+
+(defn- readers-of [state viewer]
+  (set (map :id (filter (fn [c]
+                          (and (= (:seat-id c) (:seat-id viewer))
+                               (not (contains? #{:dead :retired} (:status c)))))
+                        (:characters state)))))
+
+(defn- inbox-of [state viewer]
+  (let [mine (readers-of state viewer)]
+    (vec (keep (fn [mail]
+                 (let [to' (filterv #(contains? mine %) (:to-character-ids mail))]
+                   (when (seq to')
+                     (assoc mail
+                            :to-character-ids to'
+                            :read-by (filterv #(contains? mine %) (:read-by mail))))))
+               (:mails state)))))
+
+(defn- plays-run? [run viewer]
+  (or (= (:solver-seat-id run) (:seat-id viewer))
+      (boolean (some #(= % (:seat-id viewer)) (:watcher-seat-ids run)))))
+
+(defn- in-run? [run viewer]
+  (or (plays-run? run viewer)
+      (boolean (some #(= % (:seat-id viewer)) (:clue-seat-ids run)))))
+
+(defn- run-for [run viewer]
+  (let [clue-holder? (boolean (some #(= % (:seat-id viewer)) (:clue-seat-ids run)))
+        base         (assoc run
+                            :secret nil
+                            :clue-seat-ids []
+                            :clue (when clue-holder? (:clue run))
+                            :outcomes nil
+                            :pending nil)]
+    (if (plays-run? run viewer)
+      base
+      (assoc base :revealed [] :struck [] :moves [] :turned []))))
+
+(defn- own-request-prompt? [p state viewer]
+  (and (contains? #{:panic-request :creation-restart} (:kind p))
+       (boolean (some #(and (= (:id %) (:character-id p))
+                            (= (:seat-id %) (:seat-id viewer)))
+                      (:characters state)))))
+
+(defn- roll-for [roll viewer state]
+  (if (and (:demand-id roll)
+           (not (some #(and (= (:id %) (:demand-id roll))
+                            (some (fn [sid] (= sid (:seat-id viewer))) (:seat-ids %)))
+                      (:demands state))))
+    (assoc roll :demand-id nil)
+    roll))
+
+(defn visible-state-for
+  "Projects authoritative RoomState `state` for `viewer` (`{:role :warden|:player :seat-id ...}`).
+   Warden receives `state` untouched; players receive strictly filtered state."
+  [state viewer]
+  (if (= :warden (:role viewer))
+    state
+    (let [sid (:seat-id viewer)
+          chs (filterv #(can-see-channel? % viewer) (:channels state))]
+      (assoc state
+             :characters      (mapv #(character-for % viewer) (:characters state))
+             :map             (map-for (:map state) (:zones state))
+             :zones           (filterv :revealed? (:zones state))
+             :tokens          (mapv #(token-for % state)
+                                    (filter #(shown-token? % state) (:tokens state)))
+             :rolls           (mapv #(roll-for % viewer state)
+                                    (filter #(= :public (:visibility %)) (:rolls state)))
+             :prompts         (filterv #(own-request-prompt? % state viewer) (:prompts state))
+             :demands         (filterv #(boolean (some (fn [x] (= x sid)) (:seat-ids %))) (:demands state))
+             :death-saves     (filterv :revealed? (:death-saves state))
+             :channels        chs
+             :messages        (filterv #(can-see-message? % viewer chs) (:messages state))
+             :mails           (inbox-of state viewer)
+             :events          (vec (keep (fn [ev]
+                                           (cond
+                                             (= :all (:target ev))
+                                             ev
+                                             (some #(= % sid) (:target ev))
+                                             (assoc ev :target [sid])
+                                             :else nil))
+                                         (:events state)))
+             :timers          (filterv #(= :all (:visibility %)) (:timers state))
+             :safety          {:lines       (get-in state [:safety :lines] [])
+                               :veils       (get-in state [:safety :veils] [])
+                               :signals     (mapv #(assoc % :note "" :ts 0)
+                                                  (filter #(some? (:ack %)) (get-in state [:safety :signals] [])))
+                               :suggestions []
+                               :checkin     (when-let [ck (get-in state [:safety :checkin])]
+                                              (assoc ck :green 0 :amber 0 :red 0))}
+             :notes           []
+             :saves           []
+             :decks           []
+             :puzzles         []
+             :puzzle-runs     (mapv #(run-for % viewer)
+                                    (filter #(in-run? % viewer) (:puzzle-runs state)))
+             :puzzle-requests (filterv #(= sid (:seat-id %)) (:puzzle-requests state))
+             :history         []))))

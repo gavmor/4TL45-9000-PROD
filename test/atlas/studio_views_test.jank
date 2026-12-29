@@ -1,0 +1,104 @@
+(ns atlas.studio-views-test
+  "Headless catamorphism tests for `atlas.ui.views` & `atlas.ui.surfaces` (Kit v0.4.12).
+   Uses ONLY `kit.ui-tree/collect-descriptors` and `kit.ui-tree/collect-surfaces`
+   (zero Xvfb, zero C++/ImGui) across all 8 Warden Console tabs, all 5 Crew Terminal
+   Player View tabs, EN/ES locales, and Night Watch / Day Watch / High Contrast themes."
+  (:require [clojure.test :refer [deftest is testing run-tests]]
+            [kit.ui-facade :as facade]
+            [kit.ui-tree :as tree]
+            [atlas.core.engine :as engine]
+            [atlas.core.pack :as pack]
+            [atlas.core.theme :as theme]
+            [atlas.core.studio-views :as views]))
+
+(def ^:private default-layout {:avail-w 1280.0 :avail-h 800.0})
+
+(defn- base-state []
+  (let [pk   (pack/load-pack)
+        rm0  (engine/demo-room pk)
+        [_ rm1] (engine/step pk rm0 {:type :puzzle/arm :puzzle-id "puz-1" :solver-seat-id "seat-1"})
+        [_ rm2] (engine/step pk rm1 {:type :event/fire :template-key "hull-breach"})
+        [_ rm3] (engine/step pk rm2 {:type :save/mark :name "Airlock Entry"})
+        [_ rm4] (engine/step pk rm3 {:type :safety/checkin :action :open})]
+    {:room                 rm4
+     :active-tab           :ops
+     :crew-tab             :sheet
+     :perspective          :warden
+     :crew-seat-id         "seat-1"
+     :locale               :en
+     :theme                :night
+     :selected-char-id     "ch-1"
+     :cmd-input            "/re"
+     :dmg-amount           6
+     :dmg-wound-type       :blunt
+     :dmg-anti-armor?      false
+     :roll-adv             :none
+     :new-crew-name        "Cpl. Reyes"
+     :new-crew-class       "marine"
+     :show-skill-tree?     true
+     :selected-starter-map "kestrel-freighter"
+     :map-players-see?     false
+     :ruler-a              "tok-ch-1"
+     :ruler-b              "kestrel-freighter-o1"
+     :selected-puzzle-id   "puz-1"
+     :puzzle-solver-seat   "seat-1"
+     :puzzle-try-input     ""
+     :selected-channel-id  "chan-all"
+     :comms-input          ""
+     :new-channel-name     "BRIDGE-SEC"
+     :selected-event-key   "hull-breach"
+     :timer-label          "O2 SCRUBBER"
+     :new-note-title       "DECK B CLUES"
+     :new-note-body        ""
+     :save-name            "Checkpoint"
+     :replay-idx           0
+     :confirm-armed        nil
+     :status-msg           nil}))
+
+(defn- assert-valid-tree! [label ui-tree min-descs]
+  (let [descs     (tree/collect-descriptors ui-tree)
+        surfs     (tree/collect-surfaces ui-tree)
+        bad-descs (filterv (comp facade/invalid? facade/validate-descriptor) descs)
+        bad-surfs (filterv (comp facade/invalid? facade/validate-surface) surfs)
+        fn-cmds   (filterv #(fn? (:cmd %)) descs)]
+    (is (>= (count descs) min-descs)
+        (str label ": expected >= " min-descs " descriptors, got " (count descs)))
+    (is (empty? bad-descs)
+        (str label ": invalid descriptors: " (pr-str (mapv facade/validate-descriptor bad-descs))))
+    (is (empty? bad-surfs)
+        (str label ": invalid surfaces: " (pr-str (mapv facade/validate-surface bad-surfs))))
+    (is (empty? fn-cmds)
+        (str label ": descriptors must be strictly Applicative data (no fn :cmd)"))))
+
+(deftest warden-all-eight-tabs-catamorphism-test
+  (let [st0 (base-state)]
+    (doseq [tab [:ops :crew :map :puzzles :comms :events :notes :replay]]
+      (testing (str "Warden tab " (name tab) " (EN)")
+        (assert-valid-tree! (str "warden/" (name tab) "/en")
+                            (views/view-studio-frame (assoc st0 :active-tab tab :locale :en) default-layout)
+                            8))
+      (testing (str "Warden tab " (name tab) " (ES)")
+        (assert-valid-tree! (str "warden/" (name tab) "/es")
+                            (views/view-studio-frame (assoc st0 :active-tab tab :locale :es) default-layout)
+                            8)))))
+
+(deftest crew-terminal-all-five-tabs-catamorphism-test
+  (let [st0 (assoc (base-state) :perspective :crew)]
+    (doseq [ctab [:sheet :nav :comms :puzzles :safety]]
+      (testing (str "Crew Terminal tab " (name ctab))
+        (assert-valid-tree! (str "crew/" (name ctab))
+                            (views/view-studio-frame (assoc st0 :crew-tab ctab) default-layout)
+                            5)))))
+
+(deftest theme-contrast-invariants-test
+  (doseq [tk theme/themes]
+    (let [p (theme/palette-for tk)]
+      (is (>= (theme/contrast-ratio (:ink p) (:bg p)) 4.5)
+          (str "Theme " tk " ink/bg contrast below WCAG AA 4.5"))
+      (is (>= (theme/contrast-ratio (:ink p) (:surface p)) 4.5)
+          (str "Theme " tk " ink/surface contrast below WCAG AA 4.5")))))
+
+(defn -main [& _args]
+  (let [{:keys [fail error]} (run-tests 'atlas.studio-views-test)]
+    (when (pos? (+ (long fail) (long error)))
+      (throw (ex-info "atlas.studio-views-test failed" {:fail fail :error error})))))

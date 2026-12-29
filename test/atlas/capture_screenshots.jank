@@ -1,0 +1,67 @@
+(ns atlas.capture-screenshots
+  "Captures real OpenGL/Xvfb PNG screenshots of `atlas-studio.com` via `kit.test-driver`."
+  (:include "cstdlib")
+  (:require [kit.test-driver :as td]))
+
+(defn- getenv-str [k default]
+  (let [p (cpp/std.getenv (str k))]
+    (if (nil? p)
+      default
+      (let [s (str p)]
+        (if (= "" s) default s)))))
+
+(defn- ok! [res ctx]
+  (if (= :ok (first res))
+    (second res)
+    (throw (ex-info (str ctx ": " (pr-str (second res))) {:result res}))))
+
+(defn- snap! [dir fname]
+  (ok! (td/step! 6) (str "settle " fname))
+  (let [p (str dir "/" fname)]
+    (ok! (td/screenshot! p) (str "screenshot " p))
+    (println "  captured" p)))
+
+(defn -main [& _args]
+  (let [bin (getenv-str "ATLAS_STUDIO_BIN" "./target/atlas-studio.com")
+        out (getenv-str "ATLAS_SHOT_DIR" "./docs/screenshots")]
+    (println "Capturing screenshots from" bin "->" out)
+    (ok! (td/connect-process! {:binary bin :backend :xvfb
+                               :env {"KIT_WINDOW_W" "1280" "KIT_WINDOW_H" "800"}})
+         "connect :xvfb")
+    (try
+      ;; 1. 1 OPS (after rolling one stat check + applying damage so feed & prompts are populated)
+      (ok! (td/step! 6) "boot")
+      (ok! (td/click! "Panic Check") "click Panic Check")
+      (ok! (td/step! 4) "settle panic")
+      (ok! (td/click! "Apply Damage") "click Apply Damage")
+      (snap! out "01-ops-night-watch.png")
+
+      ;; 2. 2 CREW + imnodes Skill Tree DAG
+      (ok! (td/click! "2 CREW") "click 2 CREW")
+      (snap! out "02-crew-skill-tree.png")
+
+      ;; 3. 3 MAP tactical CRT deckplan (reveal one more zone first)
+      (ok! (td/click! "3 MAP") "click 3 MAP")
+      (ok! (td/click! "Cycle Door") "click Cycle Door")
+      (snap! out "03-map-deckplan.png")
+
+      ;; 4. 4 PUZZLES armed live run
+      (ok! (td/click! "4 PUZZLES") "click 4 PUZZLES")
+      (ok! (td/click! "Arm Puzzle") "click Arm Puzzle")
+      (ok! (td/step! 4) "settle arm")
+      (ok! (td/click! "Give Hint") "click Give Hint")
+      (snap! out "04-puzzles-live.png")
+
+      ;; 5. CREW TERMINAL (Player View with Fog-of-War, Spanish ES)
+      (ok! (td/click! "CREW TERMINAL") "click CREW TERMINAL")
+      (ok! (td/step! 4) "settle crew")
+      (ok! (td/click! "ES") "click ES")
+      (snap! out "05-crew-terminal-es.png")
+
+      ;; 6. Crew Terminal NAV (Fog-of-War map view)
+      (ok! (td/click! "NAV") "click NAV")
+      (snap! out "06-crew-nav-fow.png")
+
+      (println "All 6 screenshots captured cleanly!")
+      (finally
+        (td/disconnect-process!)))))

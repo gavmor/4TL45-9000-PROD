@@ -1,0 +1,356 @@
+(ns atlas.core.ui-surfaces
+  "Path 1 pure `kit.ui-facade` surfaces & descriptor factories for 4TL45-9000 Studio.
+   Zero C++ includes, zero `ui.*`, zero `case`/`for`/`doseq`, zero inline closures.
+   Enforced by `lein cosmo check-ui-facade` and verified by headless catamorphism tests."
+  (:require [clojure.string :as str]
+            [kit.ui-facade :as facade]
+            [atlas.core.pack :as pack]))
+
+(defn- safe-selected [opts cur]
+  (if (some #(= % cur) opts) cur (first opts)))
+
+(defn- clamp-num [v lo hi]
+  (let [d (if (number? v) (double v) (double lo))]
+    (max (double lo) (min (double hi) d))))
+
+;; ---------- Navigation Tabs (:mode descriptors, never carry :cmd) ----------
+
+(defn warden-nav-tabs [st]
+  (let [loc (:locale st :en)
+        cur (:active-tab st :ops)]
+    [(facade/nav-tab :ops     (pack/t loc :tab/ops)     (= cur :ops))
+     (facade/nav-tab :crew    (pack/t loc :tab/crew)    (= cur :crew))
+     (facade/nav-tab :map     (pack/t loc :tab/map)     (= cur :map))
+     (facade/nav-tab :puzzles (pack/t loc :tab/puzzles) (= cur :puzzles))
+     (facade/nav-tab :comms   (pack/t loc :tab/comms)   (= cur :comms))
+     (facade/nav-tab :events  (pack/t loc :tab/events)  (= cur :events))
+     (facade/nav-tab :notes   (pack/t loc :tab/notes)   (= cur :notes))
+     (facade/nav-tab :replay  (pack/t loc :tab/replay)  (= cur :replay))]))
+
+(defn crew-nav-tabs [st]
+  (let [loc (:locale st :en)
+        cur (:crew-tab st :sheet)]
+    [(facade/nav-tab :sheet   (pack/t loc :crew-tab/sheet)   (= cur :sheet))
+     (facade/nav-tab :nav     (pack/t loc :crew-tab/nav)     (= cur :nav))
+     (facade/nav-tab :comms   (pack/t loc :crew-tab/comms)   (= cur :comms))
+     (facade/nav-tab :puzzles (pack/t loc :crew-tab/puzzles) (= cur :puzzles))
+     (facade/nav-tab :safety  (pack/t loc :crew-tab/safety)  (= cur :safety))]))
+
+;; ---------- Persistent System Bar Surface ----------
+
+(defn top-bar-surface [st]
+  (let [loc        (:locale st :en)
+        persp      (:perspective st :warden)
+        room       (:room st)
+        player-seats (filterv #(= :player (:role %)) (:seats room))
+        seat-ids   (if (seq player-seats) (mapv :id player-seats) ["seat-1"])
+        seat-lbls  (into {} (map (fn [s] [(:id s) (:display-name s)]) player-seats))
+        cur-seat   (safe-selected seat-ids (:crew-seat-id st))
+        thm-lbl    (cond
+                     (= :day (:theme st))           (pack/t loc :theme/day)
+                     (= :high-contrast (:theme st)) (pack/t loc :theme/high-contrast)
+                     :else                          (pack/t loc :theme/night))]
+    (facade/surface
+     nil
+     (cond-> [(facade/benign :top-toggle-persp
+                             (if (= :warden persp)
+                               (pack/t loc :persp/crew)
+                               (pack/t loc :persp/warden))
+                             {:type :studio/toggle-perspective})
+              (facade/benign :top-toggle-locale
+                             (if (= :es loc) "EN" "ES")
+                             {:type :studio/toggle-locale})
+              (facade/benign :top-cycle-theme
+                             thm-lbl
+                             {:type :studio/cycle-theme})
+              (facade/state-changing :top-save-room
+                                     (pack/t loc :btn/save-room)
+                                     {:type :studio/save-room})
+              (facade/state-changing :top-load-room
+                                     (pack/t loc :btn/load-room)
+                                     {:type :studio/load-room})]
+       (= :crew persp)
+       (conj (assoc (facade/selection :top-crew-seat "Seat" seat-ids cur-seat
+                                      {:type :studio/select-crew-seat})
+                    :labels seat-lbls
+                    :width 120.0))))))
+
+;; ---------- 1 OPS Surface ----------
+
+(defn ops-toolbar-surface [st]
+  (let [loc  (:locale st :en)
+        enc  (get-in st [:room :encounter])
+        act? (boolean (:active? enc))
+        chars (get-in st [:room :characters])
+        cids  (if (seq chars) (mapv :id chars) ["ch-1"])
+        clbls (into {} (map (fn [c] [(:id c) (:name c)]) chars))
+        sel-c (safe-selected cids (:selected-char-id st))
+        wt-opts [:blunt :bleeding :gunshot :fire :gore]
+        wt-lbls {:blunt "Blunt" :bleeding "Bleeding" :gunshot "Gunshot" :fire "Fire" :gore "Gore"}
+        sel-wt  (safe-selected wt-opts (:dmg-wound-type st :blunt))
+        adv-opts [:none :adv :dis]
+        adv-lbls {:none "Normal" :adv "[+] Adv" :dis "[-] Dis"}
+        sel-adv  (safe-selected adv-opts (:roll-adv st :none))]
+    (facade/surface
+     (facade/primary :ops-run-cmd (pack/t loc :btn/exec-cmd) :state-changing
+                     {:type :studio/exec-cmd})
+     [(assoc (facade/text-input :ops-cmd-input "/" (or (:cmd-input st) "")
+                                {:type :studio/set-field :key :cmd-input})
+             :width 320.0)
+      (assoc (facade/selection :ops-target "Target" cids sel-c
+                               {:type :studio/set-field :key :selected-char-id})
+             :labels clbls :width 150.0)
+      (assoc (facade/bounded-numeric :ops-dmg-amt "Dmg"
+                                     (clamp-num (or (:dmg-amount st) 6) 1 50)
+                                     1 50 {:type :studio/set-field :key :dmg-amount})
+             :width 100.0)
+      (assoc (facade/selection :ops-wound-type "Type" wt-opts sel-wt
+                               {:type :studio/set-field :key :dmg-wound-type})
+             :labels wt-lbls :width 95.0)
+      (facade/toggle :ops-anti-armor "AA" (boolean (:dmg-anti-armor? st))
+                     {:type :studio/set-field :key :dmg-anti-armor?})
+      (facade/state-changing :ops-apply-dmg (pack/t loc :btn/damage)
+                             {:type :studio/ops-damage})
+      (assoc (facade/selection :ops-adv "Mod" adv-opts sel-adv
+                               {:type :studio/set-field :key :roll-adv})
+             :labels adv-lbls :width 88.0)
+      (facade/state-changing :ops-panic (pack/t loc :btn/panic)
+                             {:type :studio/ops-panic})
+      (facade/state-changing :ops-rest (pack/t loc :btn/rest-save)
+                             {:type :studio/ops-rest})
+      (facade/state-changing :ops-demand-fear (pack/t loc :btn/demand)
+                             {:type :studio/ops-demand-fear})
+      (if act?
+        (facade/state-changing :ops-enc-next (pack/t loc :btn/next-round)
+                               {:type :engine :cmd {:type :encounter/next-round}})
+        (facade/state-changing :ops-enc-start (pack/t loc :btn/start-encounter)
+                               {:type :engine :cmd {:type :encounter/start}}))
+      (if act?
+        (facade/destructive :ops-enc-end (pack/t loc :btn/end-encounter)
+                            {:type :engine :cmd {:type :encounter/end}})
+        (facade/disabled-action :ops-enc-end (pack/t loc :btn/end-encounter) :state-changing
+                                {:type :engine :cmd {:type :encounter/end}}
+                                "No active encounter to end."))])))
+
+;; ---------- 2 CREW Surface ----------
+
+(defn crew-toolbar-surface [st]
+  (let [loc      (:locale st :en)
+        cls-opts ["marine" "android" "scientist" "teamster"]
+        cls-lbls {"marine" "Marine" "android" "Android" "scientist" "Scientist" "teamster" "Teamster"}
+        sel-cls  (safe-selected cls-opts (:new-crew-class st "marine"))
+        wiz?     (some? (get-in st [:room :wizard]))
+        full?    (>= (count (get-in st [:room :characters])) 8)]
+    (facade/surface
+     (if wiz?
+       (facade/primary :crew-wiz-commit "Commit Character" :state-changing
+                       {:type :engine :cmd {:type :wizard/commit}})
+       (if full?
+         nil
+         (facade/primary :crew-quick-add (pack/t loc :btn/new-crew) :state-changing
+                         {:type :studio/quick-create-crew})))
+     [(assoc (facade/text-input :crew-new-name "Name" (or (:new-crew-name st) "Cpl. Reyes")
+                                {:type :studio/set-field :key :new-crew-name})
+             :width 150.0)
+      (assoc (facade/selection :crew-new-class "Class" cls-opts sel-cls
+                               {:type :studio/set-field :key :new-crew-class})
+             :labels cls-lbls :width 110.0)
+      (if full?
+        (facade/disabled-action :crew-start-wiz (pack/t loc :btn/wizard) :state-changing
+                                {:type :studio/start-wizard}
+                                "Room is at maximum capacity (8 crew).")
+        (facade/state-changing :crew-start-wiz (pack/t loc :btn/wizard)
+                               {:type :studio/start-wizard}))
+      (facade/toggle :crew-show-tree (pack/t loc :lbl/skills) (boolean (:show-skill-tree? st true))
+                     {:type :studio/set-field :key :show-skill-tree?})])))
+
+;; ---------- 3 MAP Surface ----------
+
+(defn map-toolbar-surface [st]
+  (let [loc     (:locale st :en)
+        maps    (pack/load-starter-maps)
+        mids    (mapv :id maps)
+        mlbls   (into {} (map (fn [m] [(:id m) (:name m)]) maps))
+        cur-mid (safe-selected mids (or (:selected-starter-map st) (get-in st [:room :map :id]) (first mids)))
+        toks    (get-in st [:room :tokens])
+        tids    (if (seq toks) (mapv :id toks) ["none"])
+        tlbls   (if (seq toks) (into {} (map (fn [t] [(:id t) (:label t)]) toks)) {"none" "None"})
+        ra      (safe-selected tids (:ruler-a st))
+        rb      (safe-selected tids (:ruler-b st))]
+    (facade/surface
+     (facade/primary :map-load-starter "Load Deckplan" :state-changing
+                     {:type :studio/load-starter-map})
+     [(assoc (facade/selection :map-starter-sel "Deck" mids cur-mid
+                               {:type :studio/set-field :key :selected-starter-map})
+             :labels mlbls :width 190.0)
+      (facade/toggle :map-players-see (pack/t loc :btn/players-see) (boolean (:map-players-see? st))
+                     {:type :studio/set-field :key :map-players-see?})
+      (facade/state-changing :map-reveal-all (pack/t loc :btn/reveal-all)
+                             {:type :engine :cmd {:type :map/reveal-all :revealed? true}})
+      (facade/state-changing :map-hide-all (pack/t loc :btn/hide-all)
+                             {:type :engine :cmd {:type :map/reveal-all :revealed? false}})
+      (assoc (facade/selection :map-ruler-a "From" tids ra
+                               {:type :studio/set-field :key :ruler-a})
+             :labels tlbls :width 115.0)
+      (assoc (facade/selection :map-ruler-b "To" tids rb
+                               {:type :studio/set-field :key :ruler-b})
+             :labels tlbls :width 115.0)])))
+
+;; ---------- 4 PUZZLES Surface ----------
+
+(defn puzzles-toolbar-surface [st]
+  (let [loc   (:locale st :en)
+        puzs  (get-in st [:room :puzzles])
+        pids  (if (seq puzs) (mapv :id puzs) ["none"])
+        plbls (if (seq puzs) (into {} (map (fn [p] [(:id p) (str (:name p) " [" (str/upper-case (name (:type p))) "]")]) puzs))
+                  {"none" "No puzzles"})
+        sel-p (safe-selected pids (:selected-puzzle-id st))
+        seats (filterv #(= :player (:role %)) (get-in st [:room :seats]))
+        sids  (if (seq seats) (mapv :id seats) ["seat-1"])
+        slbls (into {} (map (fn [s] [(:id s) (:display-name s)]) seats))
+        sel-s (safe-selected sids (:puzzle-solver-seat st))]
+    (facade/surface
+     (if (seq puzs)
+       (facade/primary :puz-arm (pack/t loc :btn/arm-puzzle) :state-changing
+                       {:type :studio/arm-puzzle})
+       nil)
+     [(assoc (facade/selection :puz-sel "Puzzle" pids sel-p
+                               {:type :studio/set-field :key :selected-puzzle-id})
+             :labels plbls :width 210.0)
+      (assoc (facade/selection :puz-solver "Solver" sids sel-s
+                               {:type :studio/set-field :key :puzzle-solver-seat})
+             :labels slbls :width 120.0)
+      (assoc (facade/text-input :puz-try-input "Input / Cut / Dials" (or (:puzzle-try-input st) "")
+                                {:type :studio/set-field :key :puzzle-try-input})
+             :width 160.0)])))
+
+;; ---------- 5 COMMS Surface ----------
+
+(defn comms-toolbar-surface [st]
+  (let [loc   (:locale st :en)
+        chs   (get-in st [:room :channels])
+        cids  (if (seq chs) (mapv :id chs) ["chan-all"])
+        clbls (if (seq chs) (into {} (map (fn [c] [(:id c) (:name c)]) chs)) {"chan-all" "SHIPWIDE"})
+        sel-c (safe-selected cids (:selected-channel-id st))]
+    (facade/surface
+     (facade/primary :comms-send (pack/t loc :btn/send) :state-changing
+                     {:type :studio/send-comms})
+     [(assoc (facade/selection :comms-chan "Channel" cids sel-c
+                               {:type :studio/set-field :key :selected-channel-id})
+             :labels clbls :width 140.0)
+      (assoc (facade/text-input :comms-msg-input "Message" (or (:comms-input st) "")
+                                {:type :studio/set-field :key :comms-input})
+             :width 300.0)
+      (assoc (facade/text-input :comms-new-chan "New Channel" (or (:new-channel-name st) "BRIDGE-SEC")
+                                {:type :studio/set-field :key :new-channel-name})
+             :width 130.0)
+      (facade/state-changing :comms-add-chan "Open Channel"
+                             {:type :studio/create-channel})])))
+
+;; ---------- 6 EVENTS & ENV Surface ----------
+
+(defn events-toolbar-surface [st]
+  (let [loc    (:locale st :en)
+        pk     (pack/load-pack)
+        presets (:event-presets pk)
+        keys-v (mapv :template-key presets)
+        lbls   (into {} (map (fn [p] [(:template-key p) (pack/pack-text loc (:headline p))]) presets))
+        sel-k  (safe-selected keys-v (:selected-event-key st))
+        atms   [:breathable :thin :toxic :corrosive :vacuum]
+        albls  {:breathable "Breathable" :thin "Thin" :toxic "Toxic" :corrosive "Corrosive" :vacuum "Vacuum"}
+        cur-a  (safe-selected atms (get-in st [:room :env :atmosphere] :breathable))
+        pwrs   [:main :reserve :off]
+        plbls  {:main "Main Power" :reserve "Reserve" :off "Power Off"}
+        cur-p  (safe-selected pwrs (get-in st [:room :env :power] :main))
+        lgts   [:on :emergency :off]
+        llbls  {:on "Lights On" :emergency "Emergency" :off "Blackout"}
+        cur-l  (safe-selected lgts (get-in st [:room :env :lights] :on))]
+    (facade/surface
+     (facade/primary :ev-broadcast (pack/t loc :btn/fire-event) :state-changing
+                     {:type :studio/fire-event-preset})
+     [(assoc (facade/selection :ev-preset "Preset" keys-v sel-k
+                               {:type :studio/set-field :key :selected-event-key})
+             :labels lbls :width 200.0)
+      (assoc (facade/text-input :ev-timer-lbl "Timer" (or (:timer-label st) "O2 SCRUBBER")
+                                {:type :studio/set-field :key :timer-label})
+             :width 140.0)
+      (facade/state-changing :ev-start-timer (pack/t loc :btn/start-timer)
+                             {:type :studio/start-timer})
+      (assoc (facade/selection :env-atmo "Atmo" atms cur-a
+                               {:type :studio/set-env-field :key :atmosphere})
+             :labels albls :width 110.0)
+      (assoc (facade/selection :env-power "Power" pwrs cur-p
+                               {:type :studio/set-env-field :key :power})
+             :labels plbls :width 105.0)
+      (assoc (facade/selection :env-lights "Lights" lgts cur-l
+                               {:type :studio/set-env-field :key :lights})
+             :labels llbls :width 100.0)
+      (assoc (facade/bounded-numeric :env-o2 "O2 %"
+                                     (clamp-num (get-in st [:room :env :o2] 21) 0 100)
+                                     0 100 {:type :studio/set-env-field :key :o2})
+             :width 110.0)])))
+
+;; ---------- 7 NOTES & SAFETY Surface ----------
+
+(defn notes-safety-surface [st]
+  (let [loc      (:locale st :en)
+        checkin? (some? (get-in st [:room :safety :checkin]))]
+    (facade/surface
+     nil
+     [(assoc (facade/text-input :note-new-title "Note Title" (or (:new-note-title st) "DECK B CLUES")
+                                {:type :studio/set-field :key :new-note-title})
+             :width 160.0)
+      (assoc (facade/text-input :note-new-body "Note Body" (or (:new-note-body st) "")
+                                {:type :studio/set-field :key :new-note-body})
+             :width 240.0)
+      (facade/state-changing :note-add "Add Note"
+                             {:type :studio/add-note})
+      (facade/state-changing :saf-x-card (pack/t loc :btn/x-card)
+                             {:type :engine :cmd {:type :safety/signal :kind :x :note ""}})
+      (facade/state-changing :saf-pause (pack/t loc :btn/pause-game)
+                             {:type :engine :cmd {:type :safety/signal :kind :pause :note ""}})
+      (if checkin?
+        (facade/state-changing :saf-checkin-toggle (pack/t loc :btn/close-checkin)
+                               {:type :engine :cmd {:type :safety/checkin :action :close}})
+        (facade/state-changing :saf-checkin-toggle (pack/t loc :btn/open-checkin)
+                               {:type :engine :cmd {:type :safety/checkin :action :open}}))])))
+
+;; ---------- 8 REPLAY & ROOM SETTINGS Surface ----------
+
+(defn replay-room-surface [st]
+  (let [loc      (:locale st :en)
+        settings (get-in st [:room :settings])
+        hist     (get-in st [:room :history])
+        hcnt     (count hist)
+        hidx     (clamp-num (or (:replay-idx st) (max 0 (dec hcnt))) 0 (max 1 (dec hcnt)))]
+    (facade/surface
+     (facade/primary :rep-mark-save (pack/t loc :btn/mark-save) :state-changing
+                     {:type :studio/mark-save})
+     (cond-> [(assoc (facade/text-input :rep-save-name "Save Name" (or (:save-name st) "Checkpoint")
+                                        {:type :studio/set-field :key :save-name})
+                     :width 160.0)
+              (facade/state-changing :rep-start-session (pack/t loc :btn/start-session)
+                                     {:type :engine :cmd {:type :session/start}})
+              (facade/state-changing :rep-end-session (pack/t loc :btn/end-session)
+                                     {:type :engine :cmd {:type :session/end}})
+              (facade/destructive :rep-reset-demo (pack/t loc :btn/new-room)
+                                  {:type :studio/reset-demo})
+              (facade/toggle :set-sheet-lock (pack/t loc :lbl/sheet-lock) (boolean (:sheet-lock? settings))
+                             {:type :studio/toggle-setting :key :sheet-lock?})
+              (facade/toggle :set-self-dmg (pack/t loc :lbl/self-damage) (boolean (:self-damage? settings))
+                             {:type :studio/toggle-setting :key :self-damage?})
+              (facade/toggle :set-book-tbls (pack/t loc :lbl/book-tables) (boolean (:book-tables? settings))
+                             {:type :studio/toggle-setting :key :book-tables?})]
+       (> hcnt 1)
+       (into [(assoc (facade/bounded-numeric :rep-scrub "History Step" hidx 0 (dec hcnt)
+                                             {:type :studio/set-field :key :replay-idx})
+                     :width 180.0)
+              (facade/destructive :rep-resume (pack/t loc :btn/resume-here)
+                                  {:type :studio/replay-resume})])))))
+
+;; ---------- Helper to look up controls cleanly by :id ----------
+
+(defn control-by-id [surf id]
+  (if (= id (:id (:primary surf)))
+    (:primary surf)
+    (first (filter #(= id (:id %)) (:controls surf)))))

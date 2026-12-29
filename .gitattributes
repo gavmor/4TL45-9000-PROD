@@ -1,5 +1,0 @@
-# LF everywhere: the Docker image builds on Linux, and Windows checkouts should not churn.
-* text=auto eol=lf
-*.png binary
-*.woff2 binary
-*.bundle binary

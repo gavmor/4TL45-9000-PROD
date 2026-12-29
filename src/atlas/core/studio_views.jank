@@ -1,0 +1,884 @@
+(ns atlas.core.studio-views
+  "Path 1 pure Initial Encoding for 4TL45-9000 Studio & Crew Terminal views.
+   Architectural invariants (enforced by `lein cosmo check-ui-facade`):
+   - Zero `plot_bridge.hpp` / `ui.*` / C++ includes: 100% pure data projection.
+   - Zero `case` / `for` / `doseq`: uses `mapv`, `keep`, `map-indexed`, and flat map dispatch.
+   - Zero closures inside view trees: strictly Applicative Hiccup + `kit.ui-facade`
+     smart constructors and surfaces, verified display-free via `kit.ui-tree/collect-descriptors`."
+  (:require [clojure.string :as str]
+            [kit.ui-facade :as facade]
+            [atlas.core.command :as cmdline]
+            [atlas.core.pack :as pack]
+            [atlas.core.rules :as rules]
+            [atlas.core.visibility :as vis]
+            [atlas.core.ui-surfaces :as surf]
+            [atlas.core.theme :as theme]))
+
+(defn- pal [st] (theme/palette-for (:theme st)))
+
+(defn- status-color [st status]
+  (let [p (pal st)]
+    (cond
+      (= :active status)      (:nominal p)
+      (= :unconscious status) (:warning p)
+      (contains? #{:dying :dead} status) (:danger p)
+      :else                   (:offline p))))
+
+(defn- outcome-color [st outcome]
+  (let [p (pal st)]
+    (cond
+      (= :crit-success outcome) (:nominal p)
+      (= :success outcome)      (:accent p)
+      (= :failure outcome)      (:warning p)
+      (= :crit-failure outcome) (:danger p)
+      :else                     (:muted p))))
+
+;; ---------- Persistent System Bar & Navigation ----------
+
+(defn view-top-bar [st]
+  (let [loc   (:locale st :en)
+        p     (pal st)
+        room  (get-in st [:room :room])
+        enc   (get-in st [:room :encounter])
+        sigs  (filterv #(nil? (:ack %)) (get-in st [:room :safety :signals] []))
+        persp (:perspective st :warden)
+        ts    (surf/top-bar-surface st)]
+    [:<>
+     [:row
+      [:atlas/bold-colored {:color (:accent p)} (pack/t loc :app/title)]
+      [:atlas/hspacer {:w 6.0}]
+      [:badge (:surface p) (str (or (:name room) "SHIP") " [" (or (:code room) "4TL459") "]")]
+      [:badge (if (= :live (:status room)) (:nominal p) (:muted p))
+       (str (pack/t loc :lbl/session) " " (:session room) " " (str/upper-case (name (or (:status room) :lobby))))]
+      (when (:active? enc)
+        [:badge (:danger p) (str (pack/t loc :lbl/encounter) " R" (:round enc))])
+      (when (pos? (count sigs))
+        [:badge (:safety p) (str "SAFETY ALERT x" (count sigs))])
+      [:atlas/hspacer {:w 8.0}]
+      (surf/control-by-id ts :top-toggle-persp)
+      (when (= :crew persp) (surf/control-by-id ts :top-crew-seat))
+      (surf/control-by-id ts :top-toggle-locale)
+      (surf/control-by-id ts :top-cycle-theme)
+      (surf/control-by-id ts :top-save-room)
+      (surf/control-by-id ts :top-load-room)]
+     (when-let [msg (:status-msg st)]
+       [:text-colored (:warning p) (str ">> " msg)])
+     [:sep]]))
+
+(defn view-nav-tabs [st]
+  (if (= :crew (:perspective st))
+    [:tab-bar {:id "crew-nav-tabs" :sync-id (:sync-crew-tab st)}
+     (surf/crew-nav-tabs st)]
+    [:tab-bar {:id "warden-nav-tabs" :sync-id (:sync-tab st)}
+     (surf/warden-nav-tabs st)]))
+
+;; ---------- 1 OPS TAB ----------
+
+(defn- view-crew-card [st idx ch]
+  (let [p      (pal st)
+        cid    (:id ch)
+        hp-cur (long (get-in ch [:health :current] 0))
+        hp-max (max 1 (long (get-in ch [:health :max] 10)))
+        w-cur  (long (get-in ch [:wounds :current] 0))
+        w-max  (max 1 (long (get-in ch [:wounds :max] 2)))
+        s-cur  (long (get-in ch [:stress :current] 2))
+        arm    (:armor ch)
+        sel?   (= cid (:selected-char-id st))]
+    [:pane {:id (str "ops-card-" idx) :w 0.0 :h 136.0 :border? true :scroll? false}
+     [:row
+      [:atlas/bold-colored {:color (if sel? (:accent p) (:ink p))} (:name ch)]
+      [:badge (status-color st (:status ch)) (str/upper-case (name (or (:status ch) :active)))]
+      [:text-colored (:muted p) (str/upper-case (str (:class-id ch)))]
+      (when (pos? (long (or (:bleeding ch) 0)))
+        [:badge (:danger p) (str "BLEED " (:bleeding ch))])
+      (when-let [dsi (:death-save-in ch)]
+        [:badge (:danger p) (str "DEATH IN " dsi "R")])
+      (facade/benign (keyword (str "ops-sel-" cid)) (if sel? "Selected" "Select")
+                     {:type :studio/set-field :key :selected-char-id :value cid})]
+     [:table {:id (str "ops-vitals-" idx) :cols 4}
+      [:tr
+       [:td [:atlas/vital-gauge {:label (str "HP " hp-cur "/" hp-max)
+                                 :fraction (/ (double hp-cur) (double hp-max))}]]
+       [:td [:badge (if (pos? w-cur) (:danger p) (:nominal p))
+             (str "WOUNDS " w-cur "/" w-max)]]
+       [:td [:badge (cond (>= s-cur 12) (:danger p)
+                          (>= s-cur 6)  (:warning p)
+                          :else         (:accent p))
+             (str "STRESS " s-cur "/20")]]
+       [:td [:text-colored (:muted p)
+             (if arm
+               (str "ARMOR: " (:name arm) " AP" (:ap arm) "/DR" (:dr arm) (when (:destroyed? arm) " [BRK]"))
+               "ARMOR: NONE")]]]]
+     [:row
+      (facade/state-changing (keyword (str "ops-str-" cid)) (str "STR " (get-in ch [:stats :strength]))
+                             {:type :studio/quick-roll :character-id cid :kind :stat :key :strength})
+      (facade/state-changing (keyword (str "ops-spd-" cid)) (str "SPD " (get-in ch [:stats :speed]))
+                             {:type :studio/quick-roll :character-id cid :kind :stat :key :speed})
+      (facade/state-changing (keyword (str "ops-int-" cid)) (str "INT " (get-in ch [:stats :intellect]))
+                             {:type :studio/quick-roll :character-id cid :kind :stat :key :intellect})
+      (facade/state-changing (keyword (str "ops-cbt-" cid)) (str "CBT " (get-in ch [:stats :combat]))
+                             {:type :studio/quick-roll :character-id cid :kind :stat :key :combat})
+      [:atlas/hspacer {:w 6.0}]
+      (facade/state-changing (keyword (str "ops-san-" cid)) (str "SAN " (get-in ch [:saves :sanity]))
+                             {:type :studio/quick-roll :character-id cid :kind :save :key :sanity})
+      (facade/state-changing (keyword (str "ops-fer-" cid)) (str "FEAR " (get-in ch [:saves :fear]))
+                             {:type :studio/quick-roll :character-id cid :kind :save :key :fear})
+      (facade/state-changing (keyword (str "ops-bdy-" cid)) (str "BODY " (get-in ch [:saves :body]))
+                             {:type :studio/quick-roll :character-id cid :kind :save :key :body})
+      [:atlas/hspacer {:w 6.0}]
+      (facade/state-changing (keyword (str "ops-st-plus-" cid)) "+1 Stress"
+                             {:type :engine :cmd {:type :crew/adjust-stress :character-id cid :amount 1}})
+      (facade/state-changing (keyword (str "ops-st-minus-" cid)) "-1 Stress"
+                             {:type :engine :cmd {:type :crew/adjust-stress :character-id cid :amount -1}})]]))
+
+(defn- view-prompt-row [st idx pr]
+  (let [loc (:locale st :en)
+        p   (pal st)
+        pid (:id pr)]
+    [:pane {:id (str "prompt-" idx) :w 0.0 :h 64.0 :border? true :scroll? false}
+     [:row
+      [:badge (:danger p) (str/upper-case (name (:kind pr)))]
+      [:atlas/text-wrapped {:color (:ink p)} (:reason pr)]]
+     [:row
+      (facade/state-changing (keyword (str "pr-ok-" pid)) (pack/t loc :btn/confirm)
+                             {:type :engine :cmd {:type :prompt/confirm :prompt-id pid}})
+      (facade/benign (keyword (str "pr-no-" pid)) (pack/t loc :btn/dismiss)
+                     {:type :engine :cmd {:type :prompt/dismiss :prompt-id pid}})]]))
+
+(defn- view-roll-row [st r]
+  (let [p (pal st)]
+    [:row
+     [:text-colored (:muted p) (str (:actor-name r) " | " (:label r))]
+     [:text-colored (:ink p) (str (:formula r) " -> " (pr-str (:dice r)) " = " (:total r)
+                                  (when (:target r) (str " / " (:target r))))]
+     (when-let [o (:outcome r)]
+       [:badge (outcome-color st o) (str/upper-case (name o))])
+     (when (= :warden (:visibility r))
+       [:badge (:warning p) "HIDDEN"])]))
+
+(defn view-ops-tab [st layout]
+  (let [loc    (:locale st :en)
+        p      (pal st)
+        room   (:room st)
+        s      (surf/ops-toolbar-surface st)
+        avail-w (double (or (:avail-w layout) 1200.0))
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 96.0))
+        left-w  (max 520.0 (* 0.62 avail-w))
+        sugs    (cmdline/suggest (or (:cmd-input st) "") room)
+        prompts (or (:prompts room) [])
+        rolls   (vec (reverse (take-last 25 (or (:rolls room) []))))
+        dsaves  (or (:death-saves room) [])]
+    [:<>
+     [:row
+      (surf/control-by-id s :ops-cmd-input)
+      (surf/control-by-id s :ops-run-cmd)
+      [:atlas/hspacer {:w 10.0}]
+      (or (surf/control-by-id s :ops-enc-next) (surf/control-by-id s :ops-enc-start))
+      (surf/control-by-id s :ops-enc-end)]
+     (when (seq sugs)
+       [:row
+        [:text-colored (:muted p) "Suggest:"]
+        (vec (map-indexed
+              (fn [i sg]
+                (facade/benign (keyword (str "ops-sug-" i)) (str/trim (:line sg))
+                               {:type :studio/set-field :key :cmd-input :value (:line sg)}))
+              (take 6 sugs)))])
+     [:row
+      (surf/control-by-id s :ops-target)
+      (surf/control-by-id s :ops-dmg-amt)
+      (surf/control-by-id s :ops-wound-type)
+      (surf/control-by-id s :ops-anti-armor)
+      (surf/control-by-id s :ops-apply-dmg)
+      [:atlas/hspacer {:w 8.0}]
+      (surf/control-by-id s :ops-adv)
+      (surf/control-by-id s :ops-panic)
+      (surf/control-by-id s :ops-rest)
+      (surf/control-by-id s :ops-demand-fear)]
+     [:sep]
+     [:row
+      [:pane {:id "ops-left" :w left-w :h avail-h :border? false :scroll? true}
+       [:atlas/section-header (str (pack/t loc :lbl/crew-roster) " (" (count (:characters room)) ")")]
+       (vec (map-indexed #(view-crew-card st %1 %2) (:characters room)))]
+      [:pane {:id "ops-right" :w 0.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str (pack/t loc :lbl/prompts) " (" (count prompts) ")")]
+       (if (seq prompts)
+         (vec (map-indexed #(view-prompt-row st %1 %2) prompts))
+         [:text-colored (:muted p) "No pending prompts."])
+       (when (seq dsaves)
+         [:<>
+          [:atlas/section-header "HIDDEN DEATH SAVES"]
+          (vec (map-indexed
+                (fn [i ds]
+                  [:row
+                   [:text-colored (:danger p)
+                    (str (:character-id ds) " d10=" (:result ds) (if (:revealed? ds) " [REVEALED]" " [HIDDEN]"))]
+                   (when-not (:revealed? ds)
+                     (facade/state-changing (keyword (str "ops-rev-ds-" i)) "CHECK VITALS"
+                                            {:type :engine :cmd {:type :death-save/reveal :character-id (:character-id ds)}}))])
+                dsaves))])
+       [:atlas/section-header (str (pack/t loc :lbl/roll-feed) " (" (count (:rolls room)) ")")]
+       (if (seq rolls)
+         (vec (mapv #(view-roll-row st %) rolls))
+         [:text-colored (:muted p) "No rolls logged yet. Click any Stat/Save or use /roll 1d100."])]]]))
+
+;; ---------- 2 CREW & SKILL TREE TAB ----------
+
+(defn- view-wizard-panel [st wiz]
+  (let [p   (pal st)
+        pk  (pack/load-pack)
+        cls (or (pack/class-by-id pk (:class-id wiz)) (first (:classes pk)))]
+    [:pane {:id "crew-wizard" :w 0.0 :h 220.0 :border? true :scroll? true}
+     [:atlas/section-header "9-STEP CHARACTER CREATION WIZARD"]
+     [:row
+      [:text-colored (:accent p) (str "Name: " (:name wiz) " | Callsign: " (:callsign wiz)
+                                      " | Class: " (pack/pack-text (:locale st) (:name cls))
+                                      " | Base HP: " (:max-health wiz)
+                                      " | Max Wounds: " (:max-wounds cls))]
+      (facade/toggle :wiz-forgo "Forgo Loadout (2d10x100 cr)" (boolean (:forgo-loadout? wiz))
+                     {:type :studio/wizard-toggle-loadout})
+      (facade/benign :wiz-cancel "Cancel Wizard" {:type :studio/wizard-cancel})]
+     [:text-colored (:ink p) (str "Rolled Base Stats: " (pr-str (:base-stats wiz)))]
+     [:text-colored (:ink p) (str "Rolled Base Saves: " (pr-str (:base-saves wiz)))]
+     [:text-colored (:muted p) (str "Trauma Response: " (pack/pack-text (:locale st) (get-in cls [:trauma :text])))]]))
+
+(defn view-crew-tab [st layout]
+  (let [loc   (:locale st :en)
+        p     (pal st)
+        pk    (pack/load-pack)
+        room  (:room st)
+        s     (surf/crew-toolbar-surface st)
+        chars (:characters room)
+        sel-c (or (first (filter #(= (:selected-char-id st) (:id %)) chars)) (first chars))
+        wiz   (:wizard room)
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 80.0))
+        tree? (boolean (:show-skill-tree? st true))]
+    [:<>
+     [:row
+      (surf/control-by-id s :crew-new-name)
+      (surf/control-by-id s :crew-new-class)
+      (or (surf/control-by-id s :crew-wiz-commit) (surf/control-by-id s :crew-quick-add))
+      (surf/control-by-id s :crew-start-wiz)
+      (surf/control-by-id s :crew-show-tree)]
+     (when wiz (view-wizard-panel st wiz))
+     [:sep]
+     [:row
+      [:pane {:id "crew-roster-pane" :w 230.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (pack/t loc :lbl/crew-roster)]
+       (vec (map-indexed
+             (fn [i ch]
+               (let [cur? (= (:id ch) (:id sel-c))]
+                 [:row
+                  (facade/benign (keyword (str "crew-pick-" i))
+                                 (str (if cur? "> " "") (:name ch) " [" (get-in ch [:health :current]) "HP]")
+                                 {:type :studio/set-field :key :selected-char-id :value (:id ch)})]))
+             chars))]
+      [:pane {:id "crew-detail-pane" :w 0.0 :h avail-h :border? true :scroll? true}
+       (if-not sel-c
+         [:text-colored (:muted p) "No character selected."]
+         (let [cid (:id sel-c)
+               cls (pack/class-by-id pk (:class-id sel-c))]
+           [:<>
+            [:row
+             [:atlas/bold-colored {:color (:accent p)} (str (:name sel-c) " (" (:pronouns sel-c) ")")]
+             [:badge (status-color st (:status sel-c)) (str/upper-case (name (:status sel-c)))]
+             [:text-colored (:muted p) (str (pack/pack-text loc (:name cls)) " | Credits: " (:credits sel-c) " cr")]
+             (facade/state-changing :crew-heal (pack/t loc :btn/heal)
+                                    {:type :engine :cmd {:type :crew/recover :character-id cid :kind :health :amount 5}})
+             (facade/state-changing :crew-heal-w "-1 Wound"
+                                    {:type :engine :cmd {:type :crew/recover :character-id cid :kind :wound :amount 1}})
+             (facade/state-changing :crew-stop-bleed (pack/t loc :btn/clear-bleed)
+                                    {:type :engine :cmd {:type :crew/recover :character-id cid :kind :bleeding :amount 1}})]
+            [:text-colored (:muted p)
+             (str "Trinket: " (:trinket sel-c) "  |  Patch: " (:patch sel-c))]
+            [:text-colored (:muted p)
+             (str "Trauma: " (pack/pack-text loc (get-in cls [:trauma :text])))]
+            [:atlas/section-header "WEAPONS & INVENTORY"]
+            (if (seq (:weapons sel-c))
+              (vec (map-indexed
+                    (fn [i w]
+                      [:row
+                       [:text-colored (:ink p) (str (:name w) " (" (:damage w) " " (name (:wound-type w))
+                                                    (when (:anti-armor? w) " [AA]")
+                                                    (when (some? (:shots w)) (str " shots " (:shots w) "/" (:capacity w) " mags " (:spare-mags w))) ")")]
+                       (facade/state-changing (keyword (str "crew-fire-" i)) (pack/t loc :btn/fire)
+                                              {:type :engine :cmd {:type :crew/fire-weapon :character-id cid :weapon-id (:id w)}})
+                       (when (some? (:capacity w))
+                         (facade/state-changing (keyword (str "crew-rel-" i)) (pack/t loc :btn/reload)
+                                                {:type :engine :cmd {:type :crew/reload-weapon :character-id cid :weapon-id (:id w)}}))])
+                    (:weapons sel-c)))
+              [:text-colored (:muted p) "No weapons equipped."])
+            (when (seq (:conditions sel-c))
+              [:<>
+               [:atlas/section-header "CONDITIONS"]
+               (vec (map-indexed
+                     (fn [i cn]
+                       [:row
+                        [:badge (:warning p) (:name cn)]
+                        [:text-colored (:muted p) (:notes cn)]
+                        (facade/benign (keyword (str "crew-rm-cond-" i)) "Clear"
+                                       {:type :engine :cmd {:type :crew/remove-condition :character-id cid :condition-id (:id cn)}})])
+                     (:conditions sel-c)))])
+            [:atlas/section-header (str (pack/t loc :lbl/skills) " (" (count (:skills sel-c)) " owned)")]
+            [:row
+             (vec (map-indexed
+                   (fn [i sk]
+                     [:badge (:nominal p) (str (:name sk) " (+" (get rules/skill-bonus (:tier sk) 10) ")")])
+                   (:skills sel-c)))]
+            (when tree?
+              [:<>
+               [:text-colored (:muted p) "Interactive imnodes Skill Tree DAG (Green=Owned, Steel=Available, Dim=Locked). Toggle skills below:"]
+               [:atlas/skill-tree {:character sel-c :skills (:skills pk) :locale loc :theme (:theme st) :height 320.0}]
+               [:row
+                (vec (map-indexed
+                      (fn [i sd]
+                        (let [owned? (boolean (some #(= (:id sd) (:pack-ref %)) (:skills sel-c)))]
+                          (facade/state-changing (keyword (str "sk-tog-" i))
+                                                 (str (if owned? "[x] " "[ ] ") (pack/pack-text loc (:name sd)))
+                                                 {:type :engine :cmd {:type :crew/toggle-skill :character-id cid
+                                                                      :skill-id (:id sd) :warden? true}})))
+                      (take 12 (:skills pk))))]])]))]]]))
+
+;; ---------- 3 MAP TAB ----------
+
+(defn view-map-tab [st layout]
+  (let [loc      (:locale st :en)
+        p        (pal st)
+        room     (:room st)
+        s        (surf/map-toolbar-surface st)
+        fow?     (boolean (:map-players-see? st))
+        view-rm  (if fow?
+                   (vis/visible-state-for room {:role :player :seat-id (or (:crew-seat-id st) "seat-1")})
+                   room)
+        gmap     (:map view-rm)
+        toks     (:tokens room)
+        ta       (first (filter #(= (:ruler-a st) (:id %)) toks))
+        tb       (first (filter #(= (:ruler-b st) (:id %)) toks))
+        dist-m   (when (and gmap ta tb) (rules/meters-between gmap ta tb))
+        band     (when (and dist-m gmap) (rules/range-band dist-m (:bands gmap)))
+        avail-w  (double (or (:avail-w layout) 1200.0))
+        avail-h  (max 340.0 (- (double (or (:avail-h layout) 700.0)) 96.0))
+        canvas-w (max 560.0 (* 0.66 avail-w))]
+    [:<>
+     [:row
+      (surf/control-by-id s :map-starter-sel)
+      (surf/control-by-id s :map-load-starter)
+      (surf/control-by-id s :map-players-see)
+      (surf/control-by-id s :map-reveal-all)
+      (surf/control-by-id s :map-hide-all)]
+     [:row
+      [:text-colored (:accent p) (str (pack/t loc :lbl/ruler) ":")]
+      (surf/control-by-id s :map-ruler-a)
+      (surf/control-by-id s :map-ruler-b)
+      (if dist-m
+        [:badge (:nominal p) (str (long (+ 0.5 dist-m)) "m -> " (str/upper-case (name band)))]
+        [:text-colored (:muted p) "Select two tokens to measure range band."])]
+     [:sep]
+     [:row
+      [:pane {:id "map-canvas-pane" :w canvas-w :h avail-h :border? true :scroll? false}
+       [:atlas/deckplan {:map      gmap
+                         :zones    (:zones view-rm)
+                         :tokens   (:tokens view-rm)
+                         :fow?     fow?
+                         :ruler-a  ta
+                         :ruler-b  tb
+                         :theme    (:theme st)
+                         :w        (- canvas-w 20.0)
+                         :h        (- avail-h 24.0)}]]
+      [:pane {:id "map-side-pane" :w 0.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str (pack/t loc :lbl/zones) " (" (count (:zones room)) ")")]
+       (vec (map-indexed
+             (fn [i z]
+               [:row
+                [:badge (if (:revealed? z) (:nominal p) (:offline p))
+                 (if (:revealed? z) "OPEN" "FOG")]
+                [:text-colored (:ink p) (:name z)]
+                (facade/state-changing (keyword (str "map-z-" i))
+                                       (if (:revealed? z) "Hide" "Reveal")
+                                       {:type :engine :cmd {:type :map/reveal-zone :zone-id (:id z)
+                                                            :revealed? (not (:revealed? z))}})])
+             (:zones room)))
+       [:atlas/section-header (str (pack/t loc :lbl/tokens) " (" (count (:tokens room)) ")")]
+       (vec (map-indexed
+             (fn [i tk]
+               [:row
+                [:text-colored (if (:hidden? tk) (:muted p) (:ink p))
+                 (str (:label tk) (when-let [d (:door tk)] (str " [" (str/upper-case (name (:state d))) "]")))]
+                (when (:door tk)
+                  (facade/state-changing (keyword (str "map-door-" i)) "Cycle Door"
+                                         {:type :engine :cmd {:type :map/toggle-door :token-id (:id tk)}}))
+                (facade/benign (keyword (str "map-hid-" i)) (if (:hidden? tk) "Show" "Hide")
+                               {:type :engine :cmd {:type :map/toggle-token-hidden :token-id (:id tk)}})])
+             (:tokens room)))
+       (when (seq (:decks room))
+         [:<>
+          [:atlas/section-header (str "SHELVED DECKS (" (count (:decks room)) ")")]
+          (vec (map-indexed
+                (fn [i dk]
+                  (facade/state-changing (keyword (str "map-deck-" i))
+                                         (str "Switch -> " (get-in dk [:map :name]))
+                                         {:type :engine :cmd {:type :map/switch-deck :deck-id (get-in dk [:map :id])}}))
+                (:decks room)))])]]]))
+
+;; ---------- 4 PUZZLES TAB ----------
+
+(defn- view-puzzle-run-card [st idx run warden?]
+  (let [loc (:locale st :en)
+        p   (pal st)
+        rid (:id run)
+        res (:result run)]
+    [:pane {:id (str "puz-run-" idx) :w 0.0 :h 230.0 :border? true :scroll? true}
+     [:row
+      [:atlas/bold-colored {:color (:lcd-ink p)} (str (:name run) " [" (str/upper-case (name (:type run))) "]")]
+      [:badge (cond (= :solved res) (:nominal p)
+                    (some? res)     (:danger p)
+                    (:paused? run)  (:warning p)
+                    :else           (:accent p))
+       (if res (str/upper-case (name res)) (if (:paused? run) "PAUSED" "LIVE"))]
+      [:text-colored (:muted p)
+       (str "Tries: " (:used run) "/" (or (:attempts run) "INF") " | Hints: " (:hints-left run))]
+      (when (and warden? (:secret run))
+        [:badge (:warning p) (str "SECRET: " (get-in run [:secret :code]))])]
+     (when (= :password (:type run))
+       [:row
+        (vec (map-indexed
+              (fn [i w]
+                (let [struck? (boolean (some #(= i %) (:struck run)))]
+                  (if struck?
+                    [:text {:tone :strike} w]
+                    (facade/state-changing (keyword (str "puz-pw-" rid "-" i)) w
+                                           {:type :engine :cmd {:type :puzzle/move :run-id rid :input w}}))))
+              (get-in run [:view :words])))])
+     (when (= :wires (:type run))
+       [:row
+        (vec (map-indexed
+              (fn [i col]
+                (let [cut? (boolean (some #(= (str i) (:input %)) (:moves run)))]
+                  (if cut?
+                    [:badge (:offline p) (str "#" i " " (str/upper-case (name col)) " [CUT]")]
+                    (facade/state-changing (keyword (str "puz-w-" rid "-" i))
+                                           (str "Cut #" i " " (str/upper-case (name col)))
+                                           {:type :engine :cmd {:type :puzzle/move :run-id rid :input (str i)}}))))
+              (get-in run [:view :wires])))])
+     (when (= :dials (:type run))
+       [:row
+        (vec (map-indexed
+              (fn [i t]
+                [:badge (cond (= :set (:band t))  (:nominal p)
+                              (= :hot (:band t))  (:danger p)
+                              (= :warm (:band t)) (:warning p)
+                              :else               (:accent p))
+                 (str "D" i ": " (:value t) " [" (str/upper-case (name (:band t))) "]")])
+              (or (:turned run) [])))])
+     (when (seq (:revealed run))
+       [:text-colored (:lcd-ink p) (str "Hints revealed: " (pr-str (:revealed run)))])
+     (when (seq (:moves run))
+       [:text-colored (:muted p)
+        (str "Last tries: " (str/join " | " (map #(str (:input %) (if (:ok? %) " OK" (str " X" (when (some? (:in-place %)) (str " (" (:in-place %) " in place)")))))
+                                                 (take-last 5 (:moves run)))))])
+     [:row
+      (when (nil? res)
+        (facade/state-changing (keyword (str "puz-sub-" rid)) "Submit Input"
+                               {:type :studio/submit-puzzle-move :run-id rid}))
+      (when (and warden? (nil? res))
+        (facade/state-changing (keyword (str "puz-hint-" rid)) (pack/t loc :btn/hint)
+                               {:type :engine :cmd {:type :puzzle/hint :run-id rid}}))
+      (when (and warden? (nil? res))
+        (facade/benign (keyword (str "puz-pause-" rid)) (if (:paused? run) "Resume" "Pause")
+                       {:type :engine :cmd {:type :puzzle/control :run-id rid :action :pause}}))
+      (when (and warden? (nil? res))
+        (facade/state-changing (keyword (str "puz-fok-" rid)) (pack/t loc :btn/force-solve)
+                               {:type :engine :cmd {:type :puzzle/control :run-id rid :action :force-solve}}))
+      (when (and warden? (nil? res))
+        (facade/destructive (keyword (str "puz-ffail-" rid)) (pack/t loc :btn/force-fail)
+                            {:type :engine :cmd {:type :puzzle/control :run-id rid :action :force-fail}}))
+      (when warden?
+        (facade/benign (keyword (str "puz-cls-" rid)) (pack/t loc :btn/close-run)
+                       {:type :engine :cmd {:type :puzzle/control :run-id rid :action :close}}))]]))
+
+(defn view-puzzles-tab [st layout]
+  (let [loc   (:locale st :en)
+        p     (pal st)
+        room  (:room st)
+        s     (surf/puzzles-toolbar-surface st)
+        runs  (or (:puzzle-runs room) [])
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 76.0))]
+    [:<>
+     [:row
+      (surf/control-by-id s :puz-sel)
+      (surf/control-by-id s :puz-solver)
+      (surf/control-by-id s :puz-arm)
+      [:atlas/hspacer {:w 8.0}]
+      (surf/control-by-id s :puz-try-input)]
+     [:sep]
+     [:pane {:id "puz-runs-pane" :w 0.0 :h avail-h :border? false :scroll? true}
+      [:atlas/section-header (str (pack/t loc :lbl/puzzles-live) " (" (count runs) ")")]
+      (if (seq runs)
+        (vec (map-indexed #(view-puzzle-run-card st %1 %2 true) runs))
+        [:text-colored (:muted p) "Select a puzzle above (KEYPAD, PASSWORD, WIRES, or DIALS) and click Arm Puzzle."])]]))
+
+;; ---------- 5 COMMS & MAIL TAB ----------
+
+(defn view-comms-tab [st layout]
+  (let [loc   (:locale st :en)
+        p     (pal st)
+        room  (:room st)
+        s     (surf/comms-toolbar-surface st)
+        sel-c (or (:selected-channel-id st) (:id (first (:channels room))))
+        msgs  (filterv #(= sel-c (:channel-id %)) (:messages room))
+        mails (or (:mails room) [])
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 76.0))]
+    [:<>
+     [:row
+      (surf/control-by-id s :comms-chan)
+      (surf/control-by-id s :comms-msg-input)
+      (surf/control-by-id s :comms-send)
+      [:atlas/hspacer {:w 8.0}]
+      (surf/control-by-id s :comms-new-chan)
+      (surf/control-by-id s :comms-add-chan)]
+     [:sep]
+     [:row
+      [:pane {:id "comms-msgs" :w 620.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str (pack/t loc :lbl/channels) " (" (count (:channels room)) ")")]
+       (vec (mapv (fn [m]
+                    [:row
+                     [:text-colored (:accent p) (str "[" (:from-name m) "]")]
+                     [:atlas/text-wrapped {:color (:ink p)} (:body m)]])
+                  msgs))]
+      [:pane {:id "comms-mail" :w 0.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str (pack/t loc :lbl/mail) " (" (count mails) ")")]
+       (vec (map-indexed
+             (fn [i ml]
+               [:pane {:id (str "mail-" i) :w 0.0 :h 90.0 :border? true :scroll? false}
+                [:atlas/bold-colored {:color (:warning p)} (str (:subject ml) " — from " (:from ml))]
+                [:atlas/text-wrapped {:color (:ink p)} (:body ml)]
+                [:text-colored (:muted p) (str "To: " (str/join ", " (:to-character-ids ml))
+                                               " | Read by: " (count (:read-by ml)))]])
+             mails))]]]))
+
+;; ---------- 6 EVENTS, TIMERS & ENVIRONMENT TAB ----------
+
+(defn view-events-tab [st layout]
+  (let [loc   (:locale st :en)
+        p     (pal st)
+        room  (:room st)
+        s     (surf/events-toolbar-surface st)
+        env   (:env room)
+        evs   (vec (reverse (or (:events room) [])))
+        tmrs  (or (:timers room) [])
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 96.0))]
+    [:<>
+     [:row
+      (surf/control-by-id s :ev-preset)
+      (surf/control-by-id s :ev-broadcast)
+      [:atlas/hspacer {:w 10.0}]
+      (surf/control-by-id s :ev-timer-lbl)
+      (surf/control-by-id s :ev-start-timer)]
+     [:row
+      (surf/control-by-id s :env-atmo)
+      (surf/control-by-id s :env-power)
+      (surf/control-by-id s :env-lights)
+      (surf/control-by-id s :env-o2)]
+     [:sep]
+     [:row
+      [:pane {:id "ev-feed" :w 620.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str "SHIP EVENTS (" (count evs) ")")]
+       (if (seq evs)
+         (vec (map-indexed
+               (fn [i ev]
+                 [:pane {:id (str "ev-card-" i) :w 0.0 :h 88.0 :border? true :scroll? false}
+                  [:row
+                   [:badge (if (= :danger (:severity ev)) (:danger p) (:warning p))
+                    (str/upper-case (name (:mode ev)))]
+                   [:atlas/bold-colored {:color (:ink p)} (:headline ev)]
+                   [:text-colored (:muted p) (:subline ev)]]
+                  [:atlas/text-wrapped {:color (:ink p)} (:body ev)]])
+               evs))
+         [:text-colored (:muted p) "No ship events fired yet. Pick a preset above and click Broadcast Event."])]
+      [:pane {:id "ev-tel" :w 0.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (pack/t loc :lbl/env-ship)]
+       [:text-colored (:ink p) (str "Atmosphere: " (str/upper-case (name (or (:atmosphere env) :breathable)))
+                                    "  |  O2: " (:o2 env) "%")]
+       [:text-colored (:ink p) (str "Pressure: " (:pressure-kpa env) " kPa  |  Temp: " (:temp-c env) " C")]
+       [:text-colored (:ink p) (str "Radiation: " (:radiation env) "  |  Gravity: " (:gravity-g env) " G")]
+       [:text-colored (:ink p) (str "Power: " (str/upper-case (name (or (:power env) :main)))
+                                    "  |  Lights: " (str/upper-case (name (or (:lights env) :on))))]
+       [:atlas/section-header (str (pack/t loc :lbl/timers) " (" (count tmrs) ")")]
+       (vec (map-indexed
+             (fn [i tmr]
+               [:row
+                [:badge (if (= :running (:state tmr)) (:warning p) (:offline p))
+                 (str/upper-case (name (:state tmr)))]
+                [:text-colored (:ink p) (str (:label tmr) " (" (quot (long (:remaining-ms tmr)) 1000) "s)")]
+                (facade/benign (keyword (str "tmr-p-" i)) (if (= :running (:state tmr)) "Pause" "Resume")
+                               {:type :engine :cmd {:type :timer/control :timer-id (:id tmr) :action :pause}})
+                (facade/benign (keyword (str "tmr-s-" i)) "Stop"
+                               {:type :engine :cmd {:type :timer/control :timer-id (:id tmr) :action :stop}})])
+             tmrs))]]]))
+
+;; ---------- 7 NOTES & SAFETY TAB ----------
+
+(defn view-notes-tab [st layout]
+  (let [loc   (:locale st :en)
+        p     (pal st)
+        room  (:room st)
+        s     (surf/notes-safety-surface st)
+        notes (or (:notes room) [])
+        saf   (:safety room)
+        ck    (:checkin saf)
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 76.0))]
+    [:<>
+     [:row
+      (surf/control-by-id s :note-new-title)
+      (surf/control-by-id s :note-new-body)
+      (surf/control-by-id s :note-add)
+      [:atlas/hspacer {:w 10.0}]
+      (surf/control-by-id s :saf-x-card)
+      (surf/control-by-id s :saf-pause)
+      (surf/control-by-id s :saf-checkin-toggle)]
+     [:sep]
+     [:row
+      [:pane {:id "notes-pane" :w 620.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str (pack/t loc :lbl/notes) " (" (count notes) ")")]
+       (vec (map-indexed
+             (fn [i n]
+               [:pane {:id (str "note-" i) :w 0.0 :h 96.0 :border? true :scroll? true}
+                [:row
+                 [:atlas/bold-colored {:color (:accent p)} (:name n)]
+                 (facade/destructive (keyword (str "note-rm-" i)) "Delete"
+                                     {:type :engine :cmd {:type :note/remove :note-id (:id n)}})]
+                [:atlas/text-wrapped {:color (:ink p)} (:text n)]])
+             notes))]
+      [:pane {:id "safety-pane" :w 0.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (pack/t loc :lbl/safety)]
+       [:text-colored (:safety p) (str "Lines: " (str/join ", " (:lines saf)))]
+       [:text-colored (:muted p)  (str "Veils: " (str/join ", " (:veils saf)))]
+       (when ck
+         [:<>
+          [:atlas/section-header "OPEN CHECK-IN (WARDEN TALLY)"]
+          [:row
+           [:badge (:nominal p) (str "GREEN: " (:green ck))]
+           [:badge (:warning p) (str "AMBER: " (:amber ck))]
+           [:badge (:danger p)  (str "RED: " (:red ck))]]
+          [:row
+           (facade/benign :chk-g "Vote Green" {:type :engine :cmd {:type :safety/checkin :action :vote :level :green}})
+           (facade/benign :chk-a "Vote Amber" {:type :engine :cmd {:type :safety/checkin :action :vote :level :amber}})
+           (facade/benign :chk-r "Vote Red"   {:type :engine :cmd {:type :safety/checkin :action :vote :level :red}})]])
+       [:atlas/section-header (str "ANONYMOUS SIGNALS (" (count (:signals saf)) ")")]
+       (vec (map-indexed
+             (fn [i sig]
+               [:row
+                [:badge (:safety p) (str/upper-case (name (:kind sig)))]
+                [:text-colored (:ink p) (if (:ack sig) (str "ACK: " (name (:ack sig))) "WAITING")]
+                (when-not (:ack sig)
+                  [:<>
+                   (facade/state-changing (keyword (str "saf-sk-" i)) "Skip Scene"
+                                          {:type :engine :cmd {:type :safety/ack :signal-id (:id sig) :ack :skipped}})
+                   (facade/state-changing (keyword (str "saf-bk-" i)) "Take Break"
+                                          {:type :engine :cmd {:type :safety/ack :signal-id (:id sig) :ack :break}})])])
+             (:signals saf)))]]]))
+
+;; ---------- 8 REPLAY & ROOM TAB ----------
+
+(defn view-replay-tab [st layout]
+  (let [loc   (:locale st :en)
+        p     (pal st)
+        room  (:room st)
+        s     (surf/replay-room-surface st)
+        saves (or (:saves room) [])
+        hist  (or (:history room) [])
+        ridx  (long (min (max 0 (dec (count hist))) (max 0 (long (or (:replay-idx st) 0)))))
+        cur-h (when (seq hist) (nth hist ridx))
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 96.0))]
+    [:<>
+     [:row
+      (surf/control-by-id s :rep-save-name)
+      (surf/control-by-id s :rep-mark-save)
+      (surf/control-by-id s :rep-start-session)
+      (surf/control-by-id s :rep-end-session)
+      (surf/control-by-id s :rep-reset-demo)]
+     [:row
+      (surf/control-by-id s :set-sheet-lock)
+      (surf/control-by-id s :set-self-dmg)
+      (surf/control-by-id s :set-book-tbls)
+      (when-let [sc (surf/control-by-id s :rep-scrub)] sc)
+      (when-let [rs (surf/control-by-id s :rep-resume)] rs)]
+     [:sep]
+     [:row
+      [:pane {:id "rep-saves" :w 440.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str "SAVE POINTS (" (count saves) ")")]
+       (if (seq saves)
+         (vec (map-indexed
+               (fn [i sp]
+                 [:row
+                  [:text-colored (:ink p) (str (:name sp) " (S" (:session sp) ")")]
+                  (facade/destructive (keyword (str "sp-res-" i)) (pack/t loc :btn/restore-save)
+                                      {:type :engine :cmd {:type :save/restore :save-id (:id sp)}})])
+               saves))
+         [:text-colored (:muted p) "No save points marked yet."])]
+      [:pane {:id "rep-hist" :w 0.0 :h avail-h :border? true :scroll? true}
+       [:atlas/section-header (str (pack/t loc :lbl/replay) " (" (count hist) " events)")]
+       (when cur-h
+         [:pane {:id "rep-cur" :w 0.0 :h 72.0 :border? true :scroll? false}
+          [:atlas/bold-colored {:color (:accent p)}
+           (str "Selected #" (:seq cur-h) " [" (name (:type cur-h)) "] — " (:summary cur-h))]
+          [:text-colored (:muted p)
+           (str "Snapshot crew: " (count (get-in cur-h [:snapshot :characters]))
+                " | rolls: " (count (get-in cur-h [:snapshot :rolls]))
+                " | zones open: " (count (filter :revealed? (get-in cur-h [:snapshot :zones]))))]])
+       (vec (map-indexed
+             (fn [i h]
+               [:text-colored (if (= i ridx) (:accent p) (:muted p))
+                (str "#" (:seq h) "  " (:summary h))])
+             (take-last 30 hist)))]]]))
+
+;; ---------- CREW TERMINAL (PLAYER VIEW — FOG-OF-WAR FILTERED!) ----------
+
+(defn view-crew-terminal [st layout]
+  (let [loc    (:locale st :en)
+        p      (pal st)
+        sid    (or (:crew-seat-id st) "seat-1")
+        pstate (vis/visible-state-for (:room st) {:role :player :seat-id sid})
+        me     (first (filter #(= sid (:seat-id %)) (:characters pstate)))
+        ctab   (:crew-tab st :sheet)
+        ev-top (last (filter #(= :takeover (:mode %)) (:events pstate)))
+        avail-h (max 340.0 (- (double (or (:avail-h layout) 700.0)) 96.0))]
+    [:<>
+     (when ev-top
+       [:pane {:id "crew-takeover-banner" :w 0.0 :h 64.0 :border? true :scroll? false}
+        [:row
+         [:badge (if (= :danger (:severity ev-top)) (:danger p) (:warning p)) "SHIP TRANSMISSION"]
+         [:atlas/bold-colored {:color (:danger p)} (:headline ev-top)]
+         [:text-colored (:ink p) (:body ev-top)]]])
+     (cond
+       (= :nav ctab)
+       [:pane {:id "crew-nav-pane" :w 0.0 :h avail-h :border? true :scroll? false}
+        [:text-colored (:muted p)
+         (str "FOG-OF-WAR PLAYER VIEW (" sid "): " (count (:zones pstate)) " revealed zone(s) visible.")]
+        [:atlas/deckplan {:map     (:map pstate)
+                          :zones   (:zones pstate)
+                          :tokens  (:tokens pstate)
+                          :fow?    true
+                          :ruler-a nil
+                          :ruler-b nil
+                          :theme   (:theme st)
+                          :w       (- (double (or (:avail-w layout) 1100.0)) 32.0)
+                          :h       (- avail-h 44.0)}]]
+
+       (= :comms ctab)
+       [:pane {:id "crew-comms-pane" :w 0.0 :h avail-h :border? true :scroll? true}
+        [:atlas/section-header (str "MY CHANNELS (" (count (:channels pstate)) ") & MAIL (" (count (:mails pstate)) ")")]
+        (vec (mapv (fn [m]
+                     [:row
+                      [:text-colored (:accent p) (str "[" (:from-name m) "]")]
+                      [:atlas/text-wrapped {:color (:ink p)} (:body m)]])
+                   (:messages pstate)))
+        [:atlas/section-header "SHIP MAIL INBOX"]
+        (vec (map-indexed
+              (fn [i ml]
+                [:pane {:id (str "cmail-" i) :w 0.0 :h 78.0 :border? true :scroll? false}
+                 [:atlas/bold-colored {:color (:warning p)} (str (:subject ml) " — " (:from ml))]
+                 [:atlas/text-wrapped {:color (:ink p)} (:body ml)]])
+              (:mails pstate)))]
+
+       (= :puzzles ctab)
+       [:pane {:id "crew-puz-pane" :w 0.0 :h avail-h :border? true :scroll? true}
+        [:atlas/section-header (str "ACTIVE HARDWARE LOCKS (" (count (:puzzle-runs pstate)) ")")]
+        (if (seq (:puzzle-runs pstate))
+          [:<>
+           [:row
+            (assoc (facade/text-input :crew-puz-in "Code / Dials" (or (:puzzle-try-input st) "")
+                                      {:type :studio/set-field :key :puzzle-try-input})
+                   :width 200.0)]
+           (vec (map-indexed #(view-puzzle-run-card st %1 %2 false) (:puzzle-runs pstate)))]
+          [:text-colored (:muted p) "No active puzzle lock assigned to your terminal."])]
+
+       (= :safety ctab)
+       [:pane {:id "crew-saf-pane" :w 0.0 :h avail-h :border? true :scroll? true}
+        [:atlas/section-header "ANONYMOUS SAFETY TOOLS"]
+        [:row
+         (facade/state-changing :crew-xcard (pack/t loc :btn/x-card)
+                                {:type :engine :cmd {:type :safety/signal :kind :x :note ""}})
+         (facade/state-changing :crew-pause (pack/t loc :btn/pause-game)
+                                {:type :engine :cmd {:type :safety/signal :kind :pause :note ""}})]
+        [:text-colored (:safety p) (str "Lines: " (str/join ", " (get-in pstate [:safety :lines])))]
+        [:text-colored (:muted p)  (str "Veils: " (str/join ", " (get-in pstate [:safety :veils])))]
+        (when (get-in pstate [:safety :checkin])
+          [:<>
+           [:atlas/section-header "CHECK-IN OPEN (ANONYMOUS)"]
+           [:row
+            (facade/benign :crew-ck-g "GREEN" {:type :engine :cmd {:type :safety/checkin :action :vote :level :green}})
+            (facade/benign :crew-ck-a "AMBER" {:type :engine :cmd {:type :safety/checkin :action :vote :level :amber}})
+            (facade/benign :crew-ck-r "RED"   {:type :engine :cmd {:type :safety/checkin :action :vote :level :red}})]])]
+
+       :else ;; :sheet
+       [:pane {:id "crew-sheet-pane" :w 0.0 :h avail-h :border? true :scroll? true}
+        (if-not me
+          [:text-colored (:muted p) "No character assigned to this seat."]
+          (let [cid (:id me)]
+            [:<>
+             [:row
+              [:atlas/bold-colored {:color (:nominal p)} (str (:name me) " (" (str/upper-case (str (:class-id me))) ")")]
+              [:badge (status-color st (:status me)) (str/upper-case (name (:status me)))]
+              [:text-colored (:ink p) (str "HP " (get-in me [:health :current]) "/" (get-in me [:health :max])
+                                           " | Wounds " (get-in me [:wounds :current]) "/" (get-in me [:wounds :max])
+                                           " | Stress " (get-in me [:stress :current]) "/20")]]
+             [:row
+              (facade/state-changing :crew-r-str (str "ROLL STR " (get-in me [:stats :strength]))
+                                     {:type :studio/quick-roll :character-id cid :kind :stat :key :strength})
+              (facade/state-changing :crew-r-spd (str "ROLL SPD " (get-in me [:stats :speed]))
+                                     {:type :studio/quick-roll :character-id cid :kind :stat :key :speed})
+              (facade/state-changing :crew-r-int (str "ROLL INT " (get-in me [:stats :intellect]))
+                                     {:type :studio/quick-roll :character-id cid :kind :stat :key :intellect})
+              (facade/state-changing :crew-r-cbt (str "ROLL CBT " (get-in me [:stats :combat]))
+                                     {:type :studio/quick-roll :character-id cid :kind :stat :key :combat})]
+             [:row
+              (facade/state-changing :crew-r-san (str "SAVE SAN " (get-in me [:saves :sanity]))
+                                     {:type :studio/quick-roll :character-id cid :kind :save :key :sanity})
+              (facade/state-changing :crew-r-fer (str "SAVE FEAR " (get-in me [:saves :fear]))
+                                     {:type :studio/quick-roll :character-id cid :kind :save :key :fear})
+              (facade/state-changing :crew-r-bdy (str "SAVE BODY " (get-in me [:saves :body]))
+                                     {:type :studio/quick-roll :character-id cid :kind :save :key :body})
+              (facade/state-changing :crew-r-rst (pack/t loc :btn/rest-save)
+                                     {:type :engine :cmd {:type :roll/rest :character-id cid}})
+              (facade/state-changing :crew-r-pan (pack/t loc :btn/panic)
+                                     {:type :engine :cmd {:type :roll/panic :character-id cid}})]
+             [:atlas/section-header "CREW ROSTER (PUBLIC VITALS ONLY)"]
+             (vec (mapv (fn [rc]
+                          [:text-colored (:muted p)
+                           (str (:name rc) " [" (str/upper-case (name (:status rc))) "] HP "
+                                (get-in rc [:health :current]) "/" (get-in rc [:health :max])
+                                " Stress " (get-in rc [:stress :current]) "/20"
+                                (when (:roster? rc) " (roster-only)"))])
+                        (:characters pstate)))
+             [:atlas/section-header (str "PUBLIC ROLL FEED (" (count (:rolls pstate)) ")")]
+             (vec (mapv #(view-roll-row st %) (vec (reverse (take-last 15 (:rolls pstate))))))]))])]))
+
+;; ---------- Root Frame Composition (Flat HashMap Dispatch) ----------
+
+(def ^:private warden-tab-views
+  {:ops     view-ops-tab
+   :crew    view-crew-tab
+   :map     view-map-tab
+   :puzzles view-puzzles-tab
+   :comms   view-comms-tab
+   :events  view-events-tab
+   :notes   view-notes-tab
+   :replay  view-replay-tab})
+
+(defn view-studio-header [st]
+  [:<>
+   (view-top-bar st)
+   (view-nav-tabs st)])
+
+(defn view-studio-body [st layout]
+  (if (= :crew (:perspective st))
+    (view-crew-terminal st layout)
+    (let [f (get warden-tab-views (:active-tab st) view-ops-tab)]
+      (f st layout))))
+
+(defn view-studio-frame
+  "Pure complete frame tree (used by headless catamorphism tests and Studio)."
+  [st layout]
+  [:<>
+   (view-studio-header st)
+   (view-studio-body st layout)])

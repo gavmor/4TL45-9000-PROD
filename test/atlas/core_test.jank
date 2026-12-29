@@ -1,0 +1,115 @@
+(ns atlas.core-test
+  "Host-native ClojureNative unit & scenario tests for 4TL45-9000 pure core."
+  (:require [clojure.test :refer [deftest is testing run-tests]]
+            [atlas.core.command :as cmdline]
+            [atlas.core.dice :as dice]
+            [atlas.core.engine :as engine]
+            [atlas.core.pack :as pack]
+            [atlas.core.puzzles :as puz]
+            [atlas.core.rules :as rules]
+            [atlas.core.scenarios :as scenarios]
+            [atlas.core.visibility :as vis]))
+
+(deftest dice-formula-parsing-test
+  (testing "Valid Mothership dice formulas"
+    (is (= {:count 2 :sides 10 :plus 25 :times 1} (dice/parse-formula "2d10+25")))
+    (is (= {:count 1 :sides 10 :plus 10 :times 1} (dice/parse-formula "d10+10")))
+    (is (= {:count 2 :sides 10 :plus 0 :times 100} (dice/parse-formula "2d10x100")))
+    (is (= {:count 2 :sides 10 :plus 0 :times 10} (dice/parse-formula "2d10×10")))
+    (is (= {:count 1 :sides 100 :plus -5 :times 1} (dice/parse-formula "1d100-5"))))
+  (testing "Invalid formulas rejected cleanly"
+    (is (nil? (dice/parse-formula "")))
+    (is (nil? (dice/parse-formula "11d10")))
+    (is (nil? (dice/parse-formula "1d1")))
+    (is (nil? (dice/parse-formula "1d101")))
+    (is (nil? (dice/parse-formula "not-dice")))))
+
+(deftest rules-judge-and-rest-save-test
+  (testing "d100 boundaries & doubles"
+    (is (= :crit-success (rules/judge 0 1)))
+    (is (= :crit-failure (rules/judge 99 150)))
+    (is (= :failure      (rules/judge 90 120)))
+    (is (= :crit-success (rules/judge 33 40)))
+    (is (= :crit-failure (rules/judge 44 40)))
+    (is (= :failure      (rules/judge 40 40)))
+    (is (= :success      (rules/judge 39 40))))
+  (testing "Rest Save worst-save tie-break & [+] ones-digit tie-break"
+    (is (= :sanity (rules/worst-save {:sanity 20 :fear 20 :body 20})))
+    (is (= :fear   (rules/worst-save {:sanity 25 :fear 15 :body 15})))
+    (let [[res _] (rules/rest-save {:sanity 40 :fear 50 :body 60}
+                                   {:current 12 :min 2}
+                                   :adv
+                                   (dice/make-rng 1 [1 2  1 9]))]
+      ;; Both 12 and 19 succeed under 40; [+] prefers 19 (ones digit 9 > 2) -> 12 - 9 = 3
+      (is (= 19 (get-in res [:roll :kept])))
+      (is (= 3  (get-in res [:stress :current]))))))
+
+(deftest pack-and-i18n-test
+  (let [pk   (pack/load-pack)
+        maps (pack/load-starter-maps)]
+    (is (= :ok (first (pack/validate-pack pk))))
+    (is (= 4 (count (:classes pk))))
+    (is (>= (count (:skills pk)) 36))
+    (is (= 4 (count maps)))
+    (is (= "1 OPS" (pack/t :en :tab/ops)))
+    (is (= "2 TRIPULACIÓN" (pack/t :es :tab/crew)))))
+
+(deftest command-parser-test
+  (let [pk   (pack/load-pack)
+        room (engine/demo-room pk)]
+    (is (= {:t :roll :formula "2d10+5" :hidden? true}
+           (cmdline/parse-command "/roll 2d10+5 hidden" room)))
+    (is (= {:t :stress :ids ["ch-1"] :amount 2}
+           (cmdline/parse-command "/stress hale +2" room)))
+    (is (= :reveal (:t (cmdline/parse-command "/reveal all" room))))
+    (is (= :unknown (:error (cmdline/parse-command "/bogus" room))))
+    (is (seq (cmdline/suggest "/re" room)))))
+
+(deftest puzzles-all-four-types-test
+  (let [pw-tpl {:id "pw1" :name "TERM" :type :password :attempts 3 :lockout :fail :time-ms nil :hints 2
+                :password {:words ["ALPHA" "BRAVO" "CARGO" "DELTA" "EMBER" "FROST"] :password "CARGO"}}
+        [pw-run rng1] (puz/deal-puzzle pw-tpl {:run-id "r-pw" :solver-seat-id "seat-1" :now-ms 0} (dice/make-rng 7))
+        [pw-hint _]   (puz/hint-run pw-run rng1)
+        [_ pw-bad]    (puz/judge-move pw-hint "ALPHA" 1000)
+        [_ pw-win]    (puz/judge-move pw-bad "CARGO" 2000)]
+    (is (= 1 (count (:struck pw-hint))))
+    (is (nil? (:result pw-bad)))
+    (is (= :solved (:result pw-win))))
+  (let [w-tpl {:id "w1" :name "BOMB" :type :wires :attempts 2 :lockout :fail :time-ms 60000 :hints 1
+               :wires {:wires [:red :blue :green :yellow] :cut [2 0] :ordered true :wrong :fail}}
+        [w-run _] (puz/deal-puzzle w-tpl {:run-id "r-w" :solver-seat-id "seat-1" :now-ms 0} (dice/make-rng 7))
+        [_ w-wrong] (puz/judge-move w-run "0" 1000)
+        [_ w-step1] (puz/judge-move w-run "2" 1000)
+        [_ w-win]   (puz/judge-move w-step1 "0" 2000)]
+    (is (= :failed (:result w-wrong)))
+    (is (nil? (:result w-step1)))
+    (is (= :solved (:result w-win)))))
+
+(deftest fog-of-war-strict-isolation-test
+  (let [pk   (pack/load-pack)
+        room (engine/demo-room pk)
+        pvw  (vis/visible-state-for room {:role :player :seat-id "seat-1"})
+        me   (first (filter #(= "seat-1" (:seat-id %)) (:characters pvw)))
+        mate (first (filter #(= "seat-2" (:seat-id %)) (:characters pvw)))]
+    (is (some? (:stats me)))
+    (is (true? (:roster? mate)))
+    (is (nil? (:stats mate)))
+    (is (empty? (:notes pvw)))
+    (is (empty? (:puzzles pvw)))
+    (is (empty? (:saves pvw)))
+    (is (empty? (:decks pvw)))
+    (is (empty? (:history pvw)))
+    (is (empty? (:mails pvw))) ;; mail-1 is for ch-3 (seat-3), NOT seat-1!
+    (let [pvw3 (vis/visible-state-for room {:role :player :seat-id "seat-3"})]
+      (is (= 1 (count (:mails pvw3)))))))
+
+(deftest acceptance-scenarios-catalog-test
+  (let [pk      (pack/load-pack)
+        results (scenarios/run-all pk)]
+    (is (scenarios/report! results)
+        (str "Failed scenarios: " (pr-str (scenarios/failures results))))))
+
+(defn -main [& _args]
+  (let [{:keys [fail error]} (run-tests 'atlas.core-test)]
+    (when (pos? (+ (long fail) (long error)))
+      (throw (ex-info "atlas.core-test failed" {:fail fail :error error})))))

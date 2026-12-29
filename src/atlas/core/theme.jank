@@ -1,0 +1,118 @@
+(ns atlas.core.theme
+  "4TL45-9000 CRT Night Watch / Day Watch / High Contrast theme stratum.
+   Pure and host-loadable (zero C++ includes, delegates color math to `kit.color`).
+   Colors ported directly from upstream `packages/crt-theme/src/tokens.css`:
+     - Night Watch: steel-900 ground (#1d2d3d), steel-950 surface (#16222e),
+                    steel-400 accent (#94bce3), paper ink (#eef1f4)
+     - Day Watch:   crisp technical blueprint paper + deep steel ink
+     - High Contrast: #000000 ground, #ffffff ink, #d6ebff accent."
+  (:require [kit.color :as kcolor]))
+
+(def themes [:night :day :high-contrast])
+
+(def palettes
+  {:night
+   {:dark?   true
+    :bg      [0.114 0.176 0.239]  ;; #1d2d3d (--steel-900)
+    :surface [0.086 0.133 0.180]  ;; #16222e (--steel-950)
+    :accent  [0.580 0.737 0.890]  ;; #94bce3 (--steel-400)
+    :ink     [0.933 0.945 0.957]  ;; #eef1f4 (--paper)
+    :muted   [0.640 0.735 0.825]
+    :nominal [0.490 0.860 0.650]  ;; phosphor green
+    :warning [0.950 0.780 0.360]  ;; amber
+    :danger  [0.920 0.420 0.360]  ;; coral red (AA on dark)
+    :safety  [0.780 0.600 0.940]  ;; violet safety
+    :offline [0.718 0.718 0.729]  ;; #b7b7ba
+    :void    [0.039 0.059 0.082]  ;; #0a0f15
+    :plate   [0.102 0.157 0.212]  ;; #1a2836
+    :grid    [0.240 0.330 0.420]
+    :lcd-bg  [0.024 0.075 0.051]  ;; #06130d
+    :lcd-ink [0.553 1.000 0.722]  ;; #8dffb8
+    :tok-crew    [0.490 0.860 0.650]
+    :tok-npc     [0.710 0.851 0.992]
+    :tok-monster [0.950 0.620 0.320]
+    :tok-prop    [0.933 0.945 0.957]}
+
+   :day
+   {:dark?   false
+    :bg      [0.933 0.945 0.957]
+    :surface [0.976 0.980 0.988]
+    :accent  [0.180 0.420 0.660]
+    :ink     [0.114 0.176 0.239]
+    :muted   [0.360 0.440 0.520]
+    :nominal [0.100 0.540 0.320]
+    :warning [0.740 0.460 0.060]
+    :danger  [0.760 0.180 0.160]
+    :safety  [0.480 0.240 0.720]
+    :offline [0.460 0.480 0.510]
+    :void    [0.840 0.870 0.900]
+    :plate   [0.900 0.925 0.950]
+    :grid    [0.720 0.780 0.840]
+    :lcd-bg  [0.060 0.140 0.100]
+    :lcd-ink [0.553 1.000 0.722]
+    :tok-crew    [0.100 0.540 0.320]
+    :tok-npc     [0.160 0.440 0.740]
+    :tok-monster [0.800 0.320 0.100]
+    :tok-prop    [0.220 0.280 0.350]}
+
+   :high-contrast
+   {:dark?   true
+    :bg      [0.0 0.0 0.0]
+    :surface [0.05 0.05 0.05]
+    :accent  [0.839 0.922 1.000]  ;; #d6ebff
+    :ink     [1.0 1.0 1.0]
+    :muted   [0.85 0.85 0.85]
+    :nominal [0.40 1.00 0.65]
+    :warning [1.00 0.88 0.25]
+    :danger  [1.00 0.64 0.60]     ;; #ffa498
+    :safety  [0.88 0.70 1.00]
+    :offline [0.80 0.80 0.80]
+    :void    [0.0 0.0 0.0]
+    :plate   [0.02 0.02 0.02]
+    :grid    [0.45 0.45 0.45]
+    :lcd-bg  [0.0 0.0 0.0]
+    :lcd-ink [0.60 1.00 0.75]
+    :tok-crew    [0.40 1.00 0.65]
+    :tok-npc     [0.66 0.86 1.00]
+    :tok-monster [1.00 0.70 0.30]
+    :tok-prop    [1.00 1.00 1.00]}})
+
+(defn normalize-theme [k]
+  (if (contains? palettes k) k :night))
+
+(defn palette-for [k]
+  (get palettes (normalize-theme k)))
+
+(defn next-theme [k]
+  (cond
+    (= :night k)         :day
+    (= :day k)           :high-contrast
+    :else                :night))
+
+(defn tone-rgb [theme-k tone]
+  (let [p (palette-for theme-k)]
+    (or (get p tone) (:ink p))))
+
+(defn- srgb->lin [x]
+  (let [v (double x)]
+    (if (<= v 0.03928)
+      (/ v 12.92)
+      (let [u  (/ (+ v 0.055) 1.055)
+            u2 (* u u)
+            ;; Newton iteration from g0=1.0 converges monotonically from above for all u in (0, 1].
+            fifth (loop [g 1.0 i 0]
+                    (if (>= i 24)
+                      g
+                      (let [g2 (* g g) g4 (* g2 g2)]
+                        (recur (/ (+ (* 4.0 g) (/ u2 g4)) 5.0) (inc i)))))]
+        (* u2 fifth)))))
+
+(defn luminance [[r g b]]
+  (+ (* 0.2126 (srgb->lin r))
+     (* 0.7152 (srgb->lin g))
+     (* 0.0722 (srgb->lin b))))
+
+(defn contrast-ratio [a b]
+  (let [la (luminance a)
+        lb (luminance b)]
+    (/ (+ (max la lb) 0.05) (+ (min la lb) 0.05))))

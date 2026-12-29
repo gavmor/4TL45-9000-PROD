@@ -1,0 +1,350 @@
+(ns atlas.core.puzzles
+  "Pure hardware puzzle engine (PRD issue #13, PUZ-01..11):
+   KEYPAD (3-8 digits, optional in-place feedback),
+   PASSWORD (6-16 equal-length uppercase words, dud strikeout hints),
+   WIRES (3-6 colored cables, ordered/unordered cut, try/fail/-seconds wrong penalty),
+   DIALS (1-5 rotary dials 0..100 with target + tolerance, COLD/WARM/HOT/SET bands)."
+  (:require [clojure.string :as str]
+            [atlas.core.dice :as dice]))
+
+(def max-time-ms 5999000)
+(def settle-ms 30000)
+(def max-moves 30)
+
+(defn running? [run]
+  (and (nil? (:result run))
+       (not (:paused? run))
+       (not (:offline? run))))
+
+(defn clock-left [run now-ms]
+  (when-let [clk (:clock run)]
+    (if (running? run)
+      (max 0 (- (long (:ends-at clk)) (long now-ms)))
+      (long (:remaining-ms clk)))))
+
+(defn step-run
+  "Updates `run` with `patch`, freezing or resuming its clock cleanly at `now-ms`."
+  [run patch now-ms]
+  (let [nxt (merge run patch)]
+    (if-not (:clock run)
+      nxt
+      (let [left (clock-left run now-ms)]
+        (assoc nxt :clock (assoc (:clock run)
+                                 :remaining-ms left
+                                 :ends-at (+ (long now-ms) left)))))))
+
+(defn end-run [run result now-ms]
+  (step-run run (cond-> {:result result :ended-at (long now-ms)}
+                  (:quit run) (assoc :quit nil))
+            now-ms))
+
+(defn shift-clock [run by-ms now-ms]
+  (if-not (:clock run)
+    run
+    (let [left (max 0 (min max-time-ms (+ (long (clock-left run now-ms)) (long by-ms))))
+          nxt  (assoc run :clock (assoc (:clock run)
+                                        :remaining-ms left
+                                        :ends-at (+ (long now-ms) left)))]
+      (if (and (zero? left) (nil? (:result run)))
+        (end-run nxt :timeout now-ms)
+        nxt))))
+
+(defn tried [run ok? now-ms]
+  (let [used (inc (long (or (:used run) 0)))]
+    (cond
+      ok?
+      (end-run (assoc run :used used) :solved now-ms)
+
+      (or (nil? (:attempts run)) (< used (long (:attempts run))))
+      (assoc run :used used :locked-until nil)
+
+      (= :fail (:lockout run))
+      (end-run (assoc run :used used) :failed now-ms)
+
+      :else
+      (assoc run :used 0 :locked-until (+ (long now-ms) (* 1000 (long (:lockout run))))))))
+
+(defn wires-cut [run]
+  (vec (keep (fn [m]
+               (let [s (str/trim (str (:input m)))]
+                 (when (and (= 1 (count s))
+                            (>= (int (nth s 0)) (int \0))
+                            (<= (int (nth s 0)) (int \9)))
+                   (- (int (nth s 0)) (int \0)))))
+             (:moves run))))
+
+(defn band-of
+  "DIALS proximity band: :set within tolerance, then :hot (<=8), :warm (<=20), :cold."
+  [val dial]
+  (let [off (- (abs (- (long val) (long (:target dial))))
+               (long (:tolerance dial)))]
+    (cond
+      (<= off 0)  :set
+      (<= off 8)  :hot
+      (<= off 20) :warm
+      :else       :cold)))
+
+(defn- turned-to [vals dials]
+  (vec (map-indexed (fn [i v] {:value (long v) :band (band-of v (nth dials i))}) vals)))
+
+(defn deal-puzzle
+  "Deals a new live `PuzzleRun` from template `puzzle`.
+   Returns `[run rng']`."
+  [puzzle {:keys [run-id solver-seat-id watcher-seat-ids clue-seat-ids now-ms fresh?]} rng-st]
+  (let [ptype (:type puzzle)
+        now   (long (or now-ms 0))
+        [dealt rng']
+        (cond
+          (= :password ptype)
+          (let [pw    (:password puzzle)
+                words (vec (:words pw))
+                [code r1] (if (and (:password pw) (not fresh?))
+                            [(:password pw) rng-st]
+                            (let [[idx r1] (dice/next-int rng-st (count words))]
+                              [(nth words idx) r1]))]
+            [{:view   {:length (count code) :feedback :in-place :words words}
+              :secret {:code code}}
+             r1])
+
+          (= :wires ptype)
+          (let [w (:wires puzzle)]
+            [{:view   {:length (count (:wires w))
+                       :feedback :none
+                       :wires (vec (:wires w))
+                       :wrong (:wrong w)}
+              :secret {:code (apply str (:cut w))
+                       :ordered? (boolean (:ordered w))}}
+             rng-st])
+
+          (= :dials ptype)
+          (let [ds (vec (get-in puzzle [:dials :dials]))]
+            [{:view   {:length (count ds) :feedback :in-place}
+              :secret {:code  (str/join " . " (map :target ds))
+                       :dials ds}
+              :turned (turned-to (vec (repeat (count ds) 50)) ds)}
+             rng-st])
+
+          :else ;; :keypad
+          (let [kp  (:keypad puzzle)
+                len (long (or (when (:code kp) (count (:code kp))) (:length kp) 4))
+                [code r1] (if (and (:code kp) (not fresh?))
+                            [(:code kp) rng-st]
+                            (loop [i 0 acc "" r rng-st]
+                              (if (>= i len)
+                                [acc r]
+                                (let [[d r'] (dice/next-int r 10)]
+                                  (recur (inc i) (str acc d) r')))))]
+            [{:view   {:length len :feedback (or (:feedback kp) :in-place)}
+              :secret {:code code}}
+             r1]))
+        clue-tpl (:clue puzzle)
+        clue     (when clue-tpl
+                   {:text   (or (:text clue-tpl) "")
+                    :answer (when (:answer clue-tpl) (get-in dealt [:secret :code]))})
+        clock    (when-let [tm (:time-ms puzzle)]
+                   {:ends-at (+ now (long tm)) :remaining-ms (long tm) :duration-ms (long tm)})]
+    [(merge
+      {:id               (or run-id (str "run-" (:id puzzle)))
+       :puzzle-id        (:id puzzle)
+       :name             (:name puzzle)
+       :type             ptype
+       :solver-seat-id   solver-seat-id
+       :watcher-seat-ids (vec (or watcher-seat-ids []))
+       :clue-seat-ids    (vec (or clue-seat-ids []))
+       :clue             clue
+       :attempts         (:attempts puzzle)
+       :used             0
+       :lockout          (or (:lockout puzzle) :fail)
+       :locked-until     nil
+       :hints-left       (long (or (:hints puzzle) 0))
+       :revealed         []
+       :struck           []
+       :skills           (:skills puzzle)
+       :outcomes         (:outcomes puzzle)
+       :pending          nil
+       :moves            []
+       :clock            clock
+       :paused?          false
+       :offline?         false
+       :quit             nil
+       :result           nil
+       :started-at       now
+       :ended-at         nil}
+      dealt)
+     rng']))
+
+(defn hint-run
+  "Applies one hint to `run`. Returns `[run' rng']` or nil when no hints remain."
+  [run rng-st]
+  (when (and (nil? (:result run)) (pos? (long (or (:hints-left run) 0))))
+    (let [ptype (:type run)
+          code  (get-in run [:secret :code])]
+      (cond
+        (= :password ptype)
+        (let [struck (set (or (:struck run) []))
+              tried-ws (set (map :input (:moves run)))
+              words  (get-in run [:view :words])
+              duds   (vec (keep-indexed (fn [i w]
+                                          (when (and (not= w code)
+                                                     (not (contains? struck i))
+                                                     (not (contains? tried-ws w)))
+                                            i))
+                                        words))]
+          (when (seq duds)
+            (let [[idx r1] (dice/next-int rng-st (count duds))]
+              [(-> run
+                   (update :struck #(conj (vec (or % [])) (nth duds idx)))
+                   (update :hints-left dec))
+               r1])))
+
+        (= :dials ptype)
+        (let [ds     (get-in run [:secret :dials])
+              rev-at (set (map :at (:revealed run)))
+              at     (first (keep-indexed (fn [i _] (when-not (contains? rev-at i) i)) ds))]
+          (when (some? at)
+            (let [tgt (:target (nth ds at))]
+              [(-> run
+                   (update :revealed #(conj (vec %) {:at at :digit (str tgt)}))
+                   (assoc :turned (vec (map-indexed (fn [i t]
+                                                      (if (= i at) {:value tgt :band :set} t))
+                                                    (:turned run))))
+                   (update :hints-left dec))
+               rng-st])))
+
+        :else ;; :keypad or :wires
+        (let [rev-at (set (map :at (:revealed run)))
+              cut    (if (= :wires ptype) (set (wires-cut run)) #{})
+              at     (loop [i 0]
+                       (when (< i (count code))
+                         (let [ch (nth code i)
+                               d  (- (int ch) (int \0))]
+                           (if (and (not (contains? rev-at i))
+                                    (not (contains? cut d)))
+                             i
+                             (recur (inc i))))))]
+          (when (some? at)
+            [(-> run
+                 (update :revealed #(conj (vec %) {:at at :digit (subs code at (inc at))}))
+                 (update :hints-left dec))
+             rng-st]))))))
+
+(defn feel-dial
+  "DIALS: turns one dial and reports its band, applying the 30s settle lock.
+   Returns `[:ok run']` or `[:err {:code ... :msg ...}]`."
+  [run dial-idx val now-ms]
+  (let [ds (get-in run [:secret :dials])
+        i  (long dial-idx)
+        v  (max 0 (min 100 (long val)))]
+    (cond
+      (not= :dials (:type run))
+      [:err {:code :bad-move :msg "Not a dials puzzle"}]
+
+      (some? (:result run))
+      [:err {:code :puzzle-ended :msg "Puzzle already ended"}]
+
+      (or (< i 0) (>= i (count ds)))
+      [:err {:code :bad-move :msg "Dial index out of range"}]
+
+      :else
+      [:ok (assoc run
+                  :locked-until (+ (long now-ms) settle-ms)
+                  :turned (vec (map-indexed (fn [j t]
+                                              (if (= j i)
+                                                {:value v :band (band-of v (nth ds j))}
+                                                t))
+                                            (:turned run))))])))
+
+(defn- parse-int-strict [s]
+  (let [t (str/trim (str s))]
+    (when (and (pos? (count t)) (<= (count t) 3))
+      (loop [i 0 acc 0]
+        (if (>= i (count t))
+          acc
+          (let [ch (nth t i)]
+            (when (and (>= (int ch) (int \0)) (<= (int ch) (int \9)))
+              (recur (inc i) (+ (* 10 acc) (- (int ch) (int \0)))))))))))
+
+(defn- digits-only? [s]
+  (and (string? s)
+       (pos? (count s))
+       (loop [i 0]
+         (if (>= i (count s))
+           true
+           (let [ch (nth s i)]
+             (if (and (>= (int ch) (int \0)) (<= (int ch) (int \9)))
+               (recur (inc i))
+               false))))))
+
+(defn- append-move [run now-ms input ok? in-place]
+  (let [ms (conj (vec (or (:moves run) []))
+                 {:ts (long now-ms) :input input :ok? (boolean ok?) :in-place in-place})]
+    (assoc run :moves (if (> (count ms) max-moves)
+                        (subvec ms (- (count ms) max-moves))
+                        ms))))
+
+(defn judge-move
+  "Judges a solver's move `input` against live `run`.
+   Returns `[:ok run']` or `[:err {:code :bad-move|:puzzle-ended :msg ...}]`."
+  [run input now-ms]
+  (if (some? (:result run))
+    [:err {:code :puzzle-ended :msg "Puzzle run has already ended"}]
+    (let [ptype (:type run)
+          code  (get-in run [:secret :code])
+          in-s  (str/trim (str (or input "")))]
+      (cond
+        (= :wires ptype)
+        (let [at  (parse-int-strict in-s)
+              cut (set (wires-cut run))]
+          (if (or (nil? at) (>= at (long (get-in run [:view :length]))) (contains? cut at))
+            [:err {:code :bad-move :msg "Invalid or already-cut wire index"}]
+            (let [targets (mapv #(- (int %) (int \0)) code)
+                  left    (filterv #(not (contains? cut %)) targets)
+                  ok?     (if (get-in run [:secret :ordered?])
+                            (= (first left) at)
+                            (boolean (some #(= at %) left)))
+                  nxt     (append-move run now-ms in-s ok? nil)]
+              (if ok?
+                [:ok (if (= 1 (count left)) (end-run nxt :solved now-ms) nxt)]
+                (let [wrong (get-in run [:view :wrong])]
+                  [:ok (cond
+                         (= :fail wrong)                (end-run nxt :failed now-ms)
+                         (or (nil? wrong) (= :try wrong)) (tried nxt false now-ms)
+                         (number? wrong)                (shift-clock nxt (* -1000 (long wrong)) now-ms)
+                         :else                          (tried nxt false now-ms))])))))
+
+        (= :dials ptype)
+        (let [ds    (get-in run [:secret :dials])
+              parts (str/split in-s #",")
+              vals  (mapv parse-int-strict parts)]
+          (if (or (not= (count ds) (count vals))
+                  (some #(or (nil? %) (> (long %) 100)) vals))
+            [:err {:code :bad-move :msg "Provide comma-separated dial values 0..100"}]
+            (let [turned  (turned-to vals ds)
+                  set-cnt (count (filter #(= :set (:band %)) turned))
+                  solved? (= set-cnt (count ds))
+                  nxt     (assoc (append-move run now-ms in-s solved? set-cnt) :turned turned)]
+              [:ok (tried nxt solved? now-ms)])))
+
+        (= :password ptype)
+        (let [words  (get-in run [:view :words])
+              struck (set (or (:struck run) []))
+              up     (str/upper-case in-s)
+              known? (boolean (some identity
+                                    (map-indexed (fn [i w]
+                                                   (and (= w up) (not (contains? struck i))))
+                                                 words)))]
+          (if (or (not known?) (not= (count up) (count code)))
+            [:err {:code :bad-move :msg "Word is not an active candidate"}]
+            (let [in-place (count (filter true? (map = up code)))
+                  solved?  (= up code)
+                  nxt      (append-move run now-ms up solved? in-place)]
+              [:ok (tried nxt solved? now-ms)])))
+
+        :else ;; :keypad
+        (if (or (not (digits-only? in-s)) (not= (count in-s) (count code)))
+          [:err {:code :bad-move :msg (str "Expected " (count code) " digits")}]
+          (let [in-place (when (= :in-place (get-in run [:view :feedback]))
+                           (count (filter true? (map = in-s code))))
+                solved?  (= in-s code)
+                nxt      (append-move run now-ms in-s solved? in-place)]
+            [:ok (tried nxt solved? now-ms)]))))))

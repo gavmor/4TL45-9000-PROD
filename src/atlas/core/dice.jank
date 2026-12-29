@@ -1,0 +1,134 @@
+(ns atlas.core.dice
+  "Mothership 1e pure dice & formula engine (PRD §5.2).
+   All randomness is deterministic, seed-threaded via `kit.rng`, or accepts an
+   explicit scripted sequence of integers `{:script [v1 v2 ...]}` for exact tests."
+  (:require [clojure.string :as str]
+            [kit.rng :as rng]))
+
+;; RNG state is either:
+;;   {:seed <long>}                      -> deterministic LCG via kit.rng
+;;   {:script [n1 n2 ...] :seed <long>}  -> pops from :script first, then falls back to :seed
+
+(defn make-rng
+  ([seed] {:seed (long (or seed 42))})
+  ([seed script] {:seed (long (or seed 42)) :script (vec script)}))
+
+(defn next-int
+  "Draws an integer in [0, max-excl), returning `[val rng']`."
+  [rng-st max-excl]
+  (let [m (max 1 (long max-excl))]
+    (if (and (sequential? (:script rng-st)) (pos? (count (:script rng-st))))
+      [(mod (long (first (:script rng-st))) m)
+       (assoc rng-st :script (vec (rest (:script rng-st))))]
+      (let [[v seed'] ((rng/gen-int 0 (dec m)) (long (or (:seed rng-st) 42)))]
+        [(long v) (assoc rng-st :seed seed')]))))
+
+(defn d100
+  "Two d10 as tens and ones: 00..99. Returns `[{:tens t :ones o :value v} rng']`."
+  [rng-st]
+  (let [[tens r1] (next-int rng-st 10)
+        [ones r2] (next-int r1 10)]
+    [{:tens tens :ones ones :value (+ (* 10 tens) ones)} r2]))
+
+(defn die
+  "One die with `sides` faces: 1..sides. Returns `[val rng']`."
+  [rng-st sides]
+  (let [[v r1] (next-int rng-st sides)]
+    [(inc v) r1]))
+
+(defn table-d10
+  "A d10 read on a table (wounds, death): 0..9. Returns `[val rng']`."
+  [rng-st]
+  (next-int rng-st 10))
+
+(defn combine-adv
+  "[+] and [-] together cancel (§5.2)."
+  [adv? dis?]
+  (cond
+    (= (boolean adv?) (boolean dis?)) :none
+    adv?                              :adv
+    :else                             :dis))
+
+(defn- digit-char? [ch]
+  (and (some? ch) (>= (int ch) (int \0)) (<= (int ch) (int \9))))
+
+(defn- parse-uint [s]
+  (when (and (string? s) (pos? (count s)))
+    (loop [i 0 acc 0]
+      (if (>= i (count s))
+        acc
+        (let [ch (nth s i)]
+          (when (digit-char? ch)
+            (recur (inc i) (+ (* 10 acc) (- (int ch) (int \0))))))))))
+
+(defn parse-formula
+  "Parses `NdM`, `NdM±K`, or `NdM×K` (`x`/`X`/`×` accepted). N in 1..10, M in 2..100.
+   Returns `{:count N :sides M :plus K :times T}` or nil if invalid."
+  [text]
+  (when (string? text)
+    (let [s (str/lower-case (str/trim (str/replace text "×" "x")))
+          d-idx (str/index-of s "d")]
+      (when (some? d-idx)
+        (let [lhs (subs s 0 d-idx)
+              rhs (subs s (inc d-idx))
+              cnt (if (= "" lhs) 1 (parse-uint lhs))]
+          (when (and cnt (<= 1 cnt 10) (pos? (count rhs)))
+            (let [op-idx (loop [i 0]
+                           (if (>= i (count rhs))
+                             nil
+                             (let [ch (nth rhs i)]
+                               (if (or (= ch \+) (= ch \-) (= ch \x))
+                                 i
+                                 (recur (inc i))))))
+                  sides-s (if op-idx (subs rhs 0 op-idx) rhs)
+                  sides   (parse-uint sides-s)]
+              (when (and sides (<= 2 sides 100))
+                (if-not op-idx
+                  {:count cnt :sides sides :plus 0 :times 1}
+                  (let [op    (nth rhs op-idx)
+                        arg-s (subs rhs (inc op-idx))
+                        arg   (parse-uint arg-s)]
+                    (when (and arg (<= (count arg-s) 3))
+                      (cond
+                        (= op \+) {:count cnt :sides sides :plus arg :times 1}
+                        (= op \-) {:count cnt :sides sides :plus (- arg) :times 1}
+                        (= op \x) {:count cnt :sides sides :plus 0 :times arg}
+                        :else     nil))))))))))))
+
+(defn formula-total
+  "Computes `(sum(dice) + plus) * times`, floored at 0."
+  [{:keys [plus times]} dice]
+  (max 0 (* (+ (reduce + 0 dice) (long (or plus 0)))
+            (long (or times 1)))))
+
+(defn- roll-formula-die [rng-st sides]
+  (if (= 100 (long sides))
+    (let [[res r1] (d100 rng-st)]
+      [(:value res) r1])
+    (die rng-st sides)))
+
+(defn roll-formula
+  "Rolls parsed formula `f` once. Returns `[{:dice [...] :total n} rng']`."
+  [f rng-st]
+  (let [n (long (:count f))
+        sides (long (:sides f))]
+    (loop [i 0 acc [] r rng-st]
+      (if (>= i n)
+        [{:dice acc :total (formula-total f acc)} r]
+        (let [[d r'] (roll-formula-die r sides)]
+          (recur (inc i) (conj acc d) r'))))))
+
+(defn roll-formula-adv
+  "Rolls parsed formula `f` with `:none`, `:adv`, or `:dis`.
+   With `:adv`/`:dis`, rolls twice and keeps higher/lower total.
+   Returns `[{:dice [...] :total n :rolls [...]} rng']`."
+  [f adv rng-st]
+  (if (= :none (or adv :none))
+    (let [[r1 rng1] (roll-formula f rng-st)]
+      [(assoc r1 :rolls [r1]) rng1])
+    (let [[r1 rng1] (roll-formula f rng-st)
+          [r2 rng2] (roll-formula f rng1)
+          kept (if (= :adv adv)
+                 (if (> (:total r2) (:total r1)) r2 r1)
+                 (if (< (:total r2) (:total r1)) r2 r1))]
+      [(assoc kept :rolls [r1 r2]) rng2])))

@@ -1,0 +1,61 @@
+(ns atlas.gui-acceptance-test
+  "Headless GUI acceptance test (`kit.test-driver`, `:ui/test-driver`, null backend):
+   drives the real compiled `atlas-studio.com` binary without Xvfb/GPU, verifying:
+   1. Boots cleanly onto 1 OPS with USCSS KESTREL crew roster
+   2. Switches across Warden tabs (2 CREW, 3 MAP, 4 PUZZLES, 7 NOTES & SAFETY)
+   3. Arms a puzzle in 4 PUZZLES, triggers anonymous X-CARD in 7 NOTES & SAFETY
+   4. Switches to CREW TERMINAL (Player View) and verifies fog-of-war UI renders cleanly
+   5. Toggles Spanish (ES) localization live."
+  (:include "cstdlib")
+  (:require [clojure.string :as str]
+            [kit.test-driver :as td]))
+
+(defn- getenv-str [k]
+  (let [p (cpp/std.getenv (str k))]
+    (when-not (nil? p)
+      (let [s (str p)]
+        (when-not (= "" s) s)))))
+
+(defn- check! [res ctx]
+  (if (= :ok (first res))
+    (second res)
+    (throw (ex-info (str ctx ": " (pr-str (second res))) {:result res}))))
+
+(defn- labels []
+  (mapv :label (check! (td/visible-widgets) "visible-widgets")))
+
+(defn- assert-label! [substr]
+  (let [ls (labels)]
+    (when-not (some #(str/includes? % substr) ls)
+      (throw (ex-info (str "label not visible: " substr " visible: " (pr-str ls))
+                      {:substr substr :visible ls})))
+    (println "  ok label:" substr)))
+
+(defn- click! [label]
+  (check! (td/click! label) (str "click " label))
+  (check! (td/step! 4) (str "settle after " label))
+  (println "  ok click:" label))
+
+(defn -main [& _args]
+  (let [bin (or (getenv-str "ATLAS_STUDIO_BIN") "./target/atlas-studio.com")]
+    (println "4TL45-9000 GUI acceptance against" bin)
+    (check! (td/connect-process! {:binary bin :backend :null}) "connect-process!")
+    (try
+      (check! (td/step! 4) "settle initial frames")
+      (assert-label! "4TL45-9000")
+      (assert-label! "Sgt. Mara Hale")
+      (click! "2 CREW")
+      (assert-label! "Quick-Roll Crew")
+      (click! "3 MAP")
+      (assert-label! "Reveal All Zones")
+      (click! "4 PUZZLES")
+      (click! "Arm Puzzle")
+      (assert-label! "Give Hint")
+      (click! "CREW TERMINAL")
+      (assert-label! "CREW FILE")
+      (assert-label! "NAV")
+      (click! "ES")
+      (assert-label! "FICHA")
+      (println "4TL45-9000 GUI acceptance PASS")
+      (finally
+        (td/disconnect-process!)))))
