@@ -59,7 +59,6 @@
     {:room                 rm
      :active-tab           :ops
      :map-subtab           :play
-     :holo-mode            :deckplan
      :holo-cam             0
      :events-subtab        :broadcast
      :dock-tab             :comms
@@ -138,7 +137,6 @@
           p-env   (getenv-str "ATLAS_PERSPECTIVE")
           v-env   (getenv-str "ATLAS_VIEW")
           mt-env  (getenv-str "ATLAS_MAP_TAB")
-          hm-env  (getenv-str "ATLAS_HOLO_MODE")
           mod-env (getenv-str "ATLAS_MODAL")
           ph-env  (getenv-str "ATLAS_ROOM_PHASE")
           ct-env  (getenv-str "ATLAS_CREW_TAB")
@@ -153,8 +151,6 @@
                     (assoc :active-tab (keyword v-env))
                     (and mt-env (contains? #{:setup :play :puzzles :holo} (keyword mt-env)))
                     (assoc :map-subtab (keyword mt-env))
-                    (and hm-env (contains? #{:deckplan :starmap :reactor} (keyword hm-env)))
-                    (assoc :holo-mode (keyword hm-env))
                     (= "invite" mod-env)        (assoc :show-invite-modal? true)
                     (= "wizard-skills" mod-env) (assoc :show-wizard-modal? true)
                     (= "lobby" ph-env)          (-> (assoc-in [:room :room :status] :lobby)
@@ -1376,47 +1372,32 @@
     (dummy 1.0 1.0)))
 
 (defn- render-holo-3d!
-  "Path 2 interactive 3D hologram/starmap/reactor canvas backed by vendored `brenocq/implot3d`."
-  [{:keys [mode cam-preset zones tokens env fow? w h] gmap :map} _ _]
+  "Path 2 interactive 3D extruded deckplan hologram backed by vendored `brenocq/implot3d`."
+  [{:keys [cam-preset zones tokens fow? w h] gmap :map} _ _]
   (let [cw  (max 320.0 (double (or w 620.0)))
         ch  (max 300.0 (double (or h 680.0)))
         cam (int (or cam-preset 0))]
-    (cond
-      (= :starmap mode)
-      (imp3d/render-starmap-3d! "SECTOR JUMP STARMAP · IMPLOT3D" cam cw ch)
-
-      (= :reactor mode)
-      (let [o2   (double (or (:o2 env) 21.0))
-            tmp  (double (or (:temp-c env) 19.0))
-            prs  (double (or (:pressure-kpa env) 101.0))
-            pm   (cond (= :off (:power env))     2
-                       (= :reserve (:power env)) 1
-                       :else                     0)]
-        (imp3d/render-reactor-3d! "REACTOR TWO THERMAL FLUX · IMPLOT3D" o2 tmp prs pm cam cw ch))
-
-      :else
-      (do
-        (imp3d/reset-deck-buffers!)
-        (doseq [z (or zones [])]
-          (let [poly (:polygon z)]
-            (when (>= (count poly) 3)
-              (let [xs (map #(double (:x %)) poly)
-                    ys (map #(double (:y %)) poly)]
-                (imp3d/push-zone-box! (apply min xs) (apply min ys)
-                                      (apply max xs) (apply max ys)
-                                      (if (:hall z) 2.2 3.1)
-                                      (boolean (:revealed? z))
-                                      (or (:name z) ""))))))
-        (doseq [tk (or tokens [])]
-          (let [k (if (:door tk) :door (:kind tk))]
-            (imp3d/push-token-3d! (double (:x tk)) (double (:y tk)) k
-                                  (boolean (:hidden? tk)) (or (:label tk) ""))))
-        (imp3d/render-deckplan-3d!
-         (str (or (:name gmap) "KARPOV MINING STATION")
-              (if fow? " · 3D HOLO [FoW]" " · 3D HOLO [WARDEN]"))
-         (double (or (:width gmap) 1408.0))
-         (double (or (:height gmap) 736.0))
-         (boolean fow?) cam cw ch)))))
+    (imp3d/reset-deck-buffers!)
+    (doseq [z (or zones [])]
+      (let [poly (:polygon z)]
+        (when (>= (count poly) 3)
+          (let [xs (map #(double (:x %)) poly)
+                ys (map #(double (:y %)) poly)]
+            (imp3d/push-zone-box! (apply min xs) (apply min ys)
+                                  (apply max xs) (apply max ys)
+                                  (if (:hall z) 2.2 3.1)
+                                  (boolean (:revealed? z))
+                                  (or (:name z) ""))))))
+    (doseq [tk (or tokens [])]
+      (let [k (if (:door tk) :door (:kind tk))]
+        (imp3d/push-token-3d! (double (:x tk)) (double (:y tk)) k
+                              (boolean (:hidden? tk)) (or (:label tk) ""))))
+    (imp3d/render-deckplan-3d!
+     (str (or (:name gmap) "KARPOV MINING STATION")
+          (if fow? " · 3D HOLO [FoW]" " · 3D HOLO [WARDEN]"))
+     (double (or (:width gmap) 1408.0))
+     (double (or (:height gmap) 736.0))
+     (boolean fow?) cam cw ch)))
 
 (def ^:private app-handlers
   {:atlas/bold-text

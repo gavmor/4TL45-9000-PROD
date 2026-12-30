@@ -33,12 +33,8 @@ All 14 screens recreated directly from the compiled `atlas-studio.com` APE binar
 **PUZZLES: locks the crew must open.**
 ![MAP's PUZZLES: a WIRES puzzle in play with its answer and controls, and the library](docs/assets/screens/puzzles.png)
 
-**3D HOLO OPTICS (`ImPlot3D`): interactive 3D deckplan hologram, sector starmap, and reactor thermal flux.**
+**3D HOLO DECKPLAN (`ImPlot3D`): live extruded 3D deckplan hologram with fog of war, crew transponders, motion tracker ring, and interactive orbit/zoom.**
 ![MAP's 3D HOLO: live extruded 3D Karpov Mining Station hologram with crew transponders, motion tracker ring, and FoW hull](docs/assets/screens/holo-deckplan-3d.png)
-
-![MAP's 3D HOLO: Mothership sector jump starmap with 3D gravity well, jump vector, beacons, and distress signal](docs/assets/screens/holo-starmap-3d.png)
-
-![MAP's 3D HOLO: live Reactor Two thermal flux surface with Plasma colormap and 95 K SCRAM threshold ring](docs/assets/screens/holo-reactor-3d.png)
 
 **COMMS: messages in the fiction.**
 ![COMMS: a channel with messages from the crew and the Warden](docs/assets/screens/comms.png)

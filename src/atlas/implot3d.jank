@@ -1,7 +1,7 @@
 (ns atlas.implot3d
   "ClojureNative bridge to vendored brenocq/implot3d (MIT) for 4TL45-9000 Studio.
    Under Cosmopolitan APE (`__COSMOPOLITAN__`), compiles the full ImPlot3D v0.6 C++
-   library and 4TL45-9000 3D hologram/starmap/reactor renderers cleanly in one TU;
+   library and live extruded 3D deckplan hologram renderer in one TU;
    under host jank `compile-module`, exposes zero-dependency inline declarations."
   (:include "string"))
 
@@ -15,8 +15,6 @@ namespace atlas_3d {
   inline void push_zone_box(double, double, double, double, double, bool, std::string const &) {}
   inline void push_token_3d(double, double, int, bool, std::string const &) {}
   inline void render_deckplan_3d(std::string const &, double, double, bool, int, double, double) {}
-  inline void render_starmap_3d(std::string const &, int, double, double) {}
-  inline void render_reactor_3d(std::string const &, double, double, double, int, int, double, double) {}
 }
 #endif
 ")
@@ -42,12 +40,3 @@ namespace atlas_3d {
   (cpp/atlas_3d.render_deckplan_3d (str title) (double map-w) (double map-h)
                                    (boolean fow?) (int cam-preset)
                                    (double w) (double h)))
-
-(defn render-starmap-3d! [title cam-preset w h]
-  (cpp/atlas_3d.render_starmap_3d (str title) (int cam-preset)
-                                  (double w) (double h)))
-
-(defn render-reactor-3d! [title o2 temp-c pressure-kpa power-mode cam-preset w h]
-  (cpp/atlas_3d.render_reactor_3d (str title) (double o2) (double temp-c)
-                                  (double pressure-kpa) (int power-mode)
-                                  (int cam-preset) (double w) (double h)))

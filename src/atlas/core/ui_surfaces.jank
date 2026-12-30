@@ -172,26 +172,10 @@
                      {:type :studio/set-field :key :status-msg :value "Crew tokens locked."})])))
 
 (defn holo-3d-side-surface [st]
-  (let [hm  (:holo-mode st :deckplan)
-        cam (long (or (:holo-cam st) 0))]
+  (let [cam (long (or (:holo-cam st) 0))]
     (facade/surface
      nil
-     [(if (= :deckplan hm)
-        (facade/primary :holo-m-deck "[DECKPLAN 3D]" :state-changing
-                        {:type :studio/set-field :key :holo-mode :value :deckplan})
-        (facade/benign :holo-m-deck "DECKPLAN 3D"
-                       {:type :studio/set-field :key :holo-mode :value :deckplan}))
-      (if (= :starmap hm)
-        (facade/primary :holo-m-star "[STARMAP 3D]" :state-changing
-                        {:type :studio/set-field :key :holo-mode :value :starmap})
-        (facade/benign :holo-m-star "STARMAP 3D"
-                       {:type :studio/set-field :key :holo-mode :value :starmap}))
-      (if (= :reactor hm)
-        (facade/primary :holo-m-reac "[REACTOR 3D]" :state-changing
-                        {:type :studio/set-field :key :holo-mode :value :reactor})
-        (facade/benign :holo-m-reac "REACTOR 3D"
-                       {:type :studio/set-field :key :holo-mode :value :reactor}))
-      (facade/benign :holo-c-iso (if (= 0 cam) "[ISO 35]" "ISO 35")
+     [(facade/benign :holo-c-iso (if (= 0 cam) "[ISO 35]" "ISO 35")
                      {:type :studio/set-field :key :holo-cam :value 0})
       (facade/benign :holo-c-top (if (= 1 cam) "[TOP]" "TOP")
                      {:type :studio/set-field :key :holo-cam :value 1})
