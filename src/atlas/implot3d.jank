@@ -1,0 +1,53 @@
+(ns atlas.implot3d
+  "ClojureNative bridge to vendored brenocq/implot3d (MIT) for 4TL45-9000 Studio.
+   Under Cosmopolitan APE (`__COSMOPOLITAN__`), compiles the full ImPlot3D v0.6 C++
+   library and 4TL45-9000 3D hologram/starmap/reactor renderers cleanly in one TU;
+   under host jank `compile-module`, exposes zero-dependency inline declarations."
+  (:include "string"))
+
+(cpp/raw "
+#ifdef __COSMOPOLITAN__
+#include \"../../../vendor/implot3d/atlas_implot3d_impl.hpp\"
+#else
+#include <string>
+namespace atlas_3d {
+  inline void reset_deck_buffers() {}
+  inline void push_zone_box(double, double, double, double, double, bool, std::string const &) {}
+  inline void push_token_3d(double, double, int, bool, std::string const &) {}
+  inline void render_deckplan_3d(std::string const &, double, double, bool, int, double, double) {}
+  inline void render_starmap_3d(std::string const &, int, double, double) {}
+  inline void render_reactor_3d(std::string const &, double, double, double, int, int, double, double) {}
+}
+#endif
+")
+
+(defn reset-deck-buffers! []
+  (cpp/atlas_3d.reset_deck_buffers))
+
+(defn push-zone-box! [x1 y1 x2 y2 z-top revealed? name]
+  (cpp/atlas_3d.push_zone_box (double x1) (double y1) (double x2) (double y2)
+                              (double z-top) (boolean revealed?) (str (or name ""))))
+
+(defn push-token-3d! [x y kind hidden? label]
+  (let [k-int (cond
+                (= :crew kind)    0
+                (= :npc kind)     1
+                (= :monster kind) 2
+                (= :door kind)    3
+                :else             4)]
+    (cpp/atlas_3d.push_token_3d (double x) (double y) (int k-int)
+                                (boolean hidden?) (str (or label "")))))
+
+(defn render-deckplan-3d! [title map-w map-h fow? cam-preset w h]
+  (cpp/atlas_3d.render_deckplan_3d (str title) (double map-w) (double map-h)
+                                   (boolean fow?) (int cam-preset)
+                                   (double w) (double h)))
+
+(defn render-starmap-3d! [title cam-preset w h]
+  (cpp/atlas_3d.render_starmap_3d (str title) (int cam-preset)
+                                  (double w) (double h)))
+
+(defn render-reactor-3d! [title o2 temp-c pressure-kpa power-mode cam-preset w h]
+  (cpp/atlas_3d.render_reactor_3d (str title) (double o2) (double temp-c)
+                                  (double pressure-kpa) (int power-mode)
+                                  (int cam-preset) (double w) (double h)))

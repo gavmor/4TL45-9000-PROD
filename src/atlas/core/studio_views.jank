@@ -653,6 +653,73 @@
                                                           :solver-seat-id "seat-1" :fresh? false}})])
            puzs))]))
 
+(defn- view-map-holo-side [st side-w side-h]
+  (let [p     (pal st)
+        room  (:room st)
+        hs    (surf/holo-3d-side-surface st)
+        hm    (:holo-mode st :deckplan)
+        zones (or (:zones room) [])
+        rev-n (count (filterv :revealed? zones))
+        env   (:env room)]
+    [:pane {:id "map-holo-side" :w side-w :h side-h :border? true :scroll? true}
+     [:row
+      [:atlas/bold-colored {:color (:ink p)} "3D HOLO OPTICS"]
+      [:atlas/hspacer {:w 46.0}]
+      [:badge (:nominal p) "IMPLOT3D"]]
+     [:text-colored (:muted p) "Drag: orbit · Scroll: zoom"]
+     [:sep]
+     [:atlas/bold-colored {:color (:accent p)} "PROJECTION MODE"]
+     [:atlas/vspacer {:h 4.0}]
+     (assoc (surf/control-by-id hs :holo-m-deck) :width (- side-w 20.0))
+     (assoc (surf/control-by-id hs :holo-m-star) :width (- side-w 20.0))
+     (assoc (surf/control-by-id hs :holo-m-reac) :width (- side-w 20.0))
+     [:atlas/vspacer {:h 8.0}]
+     [:atlas/bold-colored {:color (:accent p)} "CAMERA PRESET"]
+     [:atlas/vspacer {:h 4.0}]
+     [:row
+      (surf/control-by-id hs :holo-c-iso)
+      (surf/control-by-id hs :holo-c-top)
+      (surf/control-by-id hs :holo-c-low)
+      (surf/control-by-id hs :holo-c-spin)]
+     [:sep]
+     (cond
+       (= :starmap hm)
+       [:<>
+        [:atlas/bold-colored {:color (:ink p)} "SECTOR TELEMETRY"]
+        [:text-colored (:accent p) "ROUTE: RELAY-09 -> TETHYS"]
+        [:text-colored (:nominal p) "JUMP SOLUTION: LOCKED"]
+        [:text-colored (:danger p) "ALERT: UNKNOWN SIGNAL (+4.8, -4.2)"]]
+
+       (= :reactor hm)
+       [:<>
+        [:atlas/bold-colored {:color (:ink p)} "REACTOR TWO TELEMETRY"]
+        [:text-colored (:warning p) "STATUS: CYCLING ANOMALY"]
+        [:text-colored (:ink p) (str "O2: " (or (:o2 env) 21) "%  |  TEMP: " (or (:temp-c env) 19) " C")]
+        [:text-colored (:ink p) (str "PRESSURE: " (or (:pressure-kpa env) 101) " kPa")]
+        [:text-colored (:danger p) "SCRAM THRESHOLD: 95 K"]]
+
+       :else
+       [:<>
+        [:row
+         [:atlas/bold-colored {:color (:ink p)} "LIVE 3D ZONES"]
+         [:atlas/hspacer {:w 62.0}]
+         [:text-colored (:accent p) (str rev-n " / " (count zones))]]
+        [:atlas/vspacer {:h 4.0}]
+        (vec (map-indexed
+              (fn [i z]
+                (let [rv? (boolean (:revealed? z))]
+                  [:row
+                   [:pane {:id (str "hz-l-" i) :w 154.0 :h 22.0 :border? false :scroll? false}
+                    [:text-colored (if rv? (:ink p) (:muted p)) (:name z)]]
+                   (if rv?
+                     (assoc (facade/primary (keyword (str "holo-z-" i)) "REVEALED" :state-changing
+                                            {:type :engine :cmd {:type :map/reveal-zone :zone-id (:id z) :revealed? false}})
+                            :width 86.0)
+                     (assoc (facade/benign (keyword (str "holo-z-" i)) "HIDDEN"
+                                           {:type :engine :cmd {:type :map/reveal-zone :zone-id (:id z) :revealed? true}})
+                            :width 86.0))]))
+              zones))])]))
+
 (defn view-map-tab [st layout]
   (let [p        (pal st)
         room     (:room st)
@@ -660,6 +727,7 @@
         ps       (surf/puzzles-side-surface st)
         mtab     (:map-subtab st :play)
         puz-tab? (= :puzzles mtab)
+        holo?    (= :holo mtab)
         fow?     (boolean (:map-players-see? st))
         view-rm  (if fow?
                    (vis/visible-state-for room {:role :player :seat-id (or (:crew-seat-id st) "seat-1")})
@@ -670,7 +738,7 @@
         hid-n    (count (filterv :hidden? toks))
         body-h   (double (or (:body-h layout) 820.0))
         stage-w  (double (or (:stage-w layout) 940.0))
-        side-w   (if puz-tab? 296.0 286.0)
+        side-w   (cond puz-tab? 296.0 holo? 268.0 :else 286.0)
         canvas-w (max 480.0 (- stage-w side-w 12.0))
         ban-h    (if puz-tab? 58.0 0.0)
         main-h   (max 340.0 (- body-h 54.0 ban-h))]
@@ -680,10 +748,11 @@
       [:badge (:surface p) "3"]
       [:text-colored (:accent p) (str (or (get-in room [:map :name]) "KARPOV MINING STATION")
                                       "   " (count zones) " ZONES · " rev-n " REVEALED")]
-      [:atlas/hspacer {:w (max 16.0 (- stage-w 715.0))}]
+      [:atlas/hspacer {:w (max 10.0 (- stage-w 790.0))}]
       (surf/control-by-id s :map-sub-setup)
       (surf/control-by-id s :map-sub-play)
       (surf/control-by-id s :map-sub-puzzles)
+      (surf/control-by-id s :map-sub-holo)
       (surf/control-by-id s :map-players-see)]
      (when puz-tab?
        [:<>
@@ -695,18 +764,34 @@
      [:atlas/vspacer {:h 6.0}]
      [:row
       [:pane {:id "map-canvas-pane" :w canvas-w :h main-h :border? true :scroll? false}
-       [:atlas/deckplan {:map      (:map view-rm)
-                         :zones    (:zones view-rm)
-                         :tokens   (:tokens view-rm)
-                         :fow?     fow?
-                         :viewport {:x 28.0 :y 16.0 :w 615.0 :h 680.0}
-                         :toolbar? true
-                         :legend?  true
-                         :theme    (:theme st)
-                         :w        (- canvas-w 16.0)
-                         :h        (- main-h 16.0)}]]
-      (if puz-tab?
+       (if holo?
+         [:atlas/holo-3d {:mode       (:holo-mode st :deckplan)
+                          :cam-preset (long (or (:holo-cam st) 0))
+                          :map        (:map view-rm)
+                          :zones      (:zones view-rm)
+                          :tokens     (:tokens view-rm)
+                          :env        (:env room)
+                          :fow?       fow?
+                          :w          (- canvas-w 16.0)
+                          :h          (- main-h 16.0)}]
+         [:atlas/deckplan {:map      (:map view-rm)
+                           :zones    (:zones view-rm)
+                           :tokens   (:tokens view-rm)
+                           :fow?     fow?
+                           :viewport {:x 28.0 :y 16.0 :w 615.0 :h 680.0}
+                           :toolbar? true
+                           :legend?  true
+                           :theme    (:theme st)
+                           :w        (- canvas-w 16.0)
+                           :h        (- main-h 16.0)}])]
+      (cond
+        puz-tab?
         (view-map-puzzles-side st side-w main-h)
+
+        holo?
+        (view-map-holo-side st side-w main-h)
+
+        :else
         [:pane {:id "map-side-pane" :w side-w :h main-h :border? true :scroll? true}
          [:row
           [:atlas/bold-colored {:color (:ink p)} "ZONES"]

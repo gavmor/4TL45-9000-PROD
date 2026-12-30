@@ -33,6 +33,13 @@ All 14 screens recreated directly from the compiled `atlas-studio.com` APE binar
 **PUZZLES: locks the crew must open.**
 ![MAP's PUZZLES: a WIRES puzzle in play with its answer and controls, and the library](docs/assets/screens/puzzles.png)
 
+**3D HOLO OPTICS (`ImPlot3D`): interactive 3D deckplan hologram, sector starmap, and reactor thermal flux.**
+![MAP's 3D HOLO: live extruded 3D Karpov Mining Station hologram with crew transponders, motion tracker ring, and FoW hull](docs/assets/screens/holo-deckplan-3d.png)
+
+![MAP's 3D HOLO: Mothership sector jump starmap with 3D gravity well, jump vector, beacons, and distress signal](docs/assets/screens/holo-starmap-3d.png)
+
+![MAP's 3D HOLO: live Reactor Two thermal flux surface with Plasma colormap and 95 K SCRAM threshold ring](docs/assets/screens/holo-reactor-3d.png)
+
 **COMMS: messages in the fiction.**
 ![COMMS: a channel with messages from the crew and the Warden](docs/assets/screens/comms.png)
 
@@ -125,4 +132,4 @@ Environment overrides for `atlas-studio.com`: `ATLAS_VIEW` (`ops|crew|map|puzzle
 
 ## Attribution & License
 
-Unofficial. Compatible with Mothership® RPG. Mothership® is a trademark of Tuesday Knight Games; this project is not affiliated with them and ships none of their licensed text. Reimplemented from [Gixar/4TL45-9000-PROD](https://github.com/Gixar/4TL45-9000-PROD) and licensed under GNU AGPL v3.0 or later ([`LICENSE`](LICENSE)).
+Unofficial. Compatible with Mothership® RPG. Mothership® is a trademark of Tuesday Knight Games; this project is not affiliated with them and ships none of their licensed text. Reimplemented from [Gixar/4TL45-9000-PROD](https://github.com/Gixar/4TL45-9000-PROD) and licensed under GNU AGPL v3.0 or later ([`LICENSE`](LICENSE)). Includes vendored [ImPlot3D](https://github.com/brenocq/implot3d) ([`vendor/implot3d/LICENSE`](vendor/implot3d/LICENSE), MIT License).

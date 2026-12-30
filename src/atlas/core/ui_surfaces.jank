@@ -158,6 +158,8 @@
                      {:type :studio/set-field :key :map-subtab :value :play})
       (facade/benign :map-sub-puzzles (if (= :puzzles mtab) "[PUZZLES]" "PUZZLES")
                      {:type :studio/set-field :key :map-subtab :value :puzzles})
+      (facade/benign :map-sub-holo (if (= :holo mtab) "[3D HOLO]" "3D HOLO")
+                     {:type :studio/set-field :key :map-subtab :value :holo})
       (facade/benign :map-players-see (if fow? "PLAYERS SEE [ON]" "PLAYERS SEE  V")
                      {:type :studio/set-field :key :map-players-see? :value (not fow?)})
       (facade/state-changing :map-reveal-all "REVEAL ALL"
@@ -168,6 +170,35 @@
                      {:type :studio/set-field :key :status-msg :value "Place token mode."})
       (facade/benign :map-lock-crew "LOCK ALL CREW"
                      {:type :studio/set-field :key :status-msg :value "Crew tokens locked."})])))
+
+(defn holo-3d-side-surface [st]
+  (let [hm  (:holo-mode st :deckplan)
+        cam (long (or (:holo-cam st) 0))]
+    (facade/surface
+     nil
+     [(if (= :deckplan hm)
+        (facade/primary :holo-m-deck "[DECKPLAN 3D]" :state-changing
+                        {:type :studio/set-field :key :holo-mode :value :deckplan})
+        (facade/benign :holo-m-deck "DECKPLAN 3D"
+                       {:type :studio/set-field :key :holo-mode :value :deckplan}))
+      (if (= :starmap hm)
+        (facade/primary :holo-m-star "[STARMAP 3D]" :state-changing
+                        {:type :studio/set-field :key :holo-mode :value :starmap})
+        (facade/benign :holo-m-star "STARMAP 3D"
+                       {:type :studio/set-field :key :holo-mode :value :starmap}))
+      (if (= :reactor hm)
+        (facade/primary :holo-m-reac "[REACTOR 3D]" :state-changing
+                        {:type :studio/set-field :key :holo-mode :value :reactor})
+        (facade/benign :holo-m-reac "REACTOR 3D"
+                       {:type :studio/set-field :key :holo-mode :value :reactor}))
+      (facade/benign :holo-c-iso (if (= 0 cam) "[ISO 35]" "ISO 35")
+                     {:type :studio/set-field :key :holo-cam :value 0})
+      (facade/benign :holo-c-top (if (= 1 cam) "[TOP]" "TOP")
+                     {:type :studio/set-field :key :holo-cam :value 1})
+      (facade/benign :holo-c-low (if (= 2 cam) "[LOW]" "LOW")
+                     {:type :studio/set-field :key :holo-cam :value 2})
+      (facade/benign :holo-c-spin (if (= 3 cam) "[ORBIT]" "ORBIT")
+                     {:type :studio/set-field :key :holo-cam :value 3})])))
 
 (defn puzzles-side-surface [st]
   (facade/surface

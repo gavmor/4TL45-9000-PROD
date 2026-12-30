@@ -88,6 +88,11 @@
       (assert-valid-tree! "warden/map/puzzles"
                           (views/view-studio-frame (assoc st0 :active-tab :map :map-subtab :puzzles) desktop-layout)
                           8))
+    (doseq [hm [:deckplan :starmap :reactor]]
+      (testing (str "Warden Map 3D HOLO (" (name hm) ")")
+        (assert-valid-tree! (str "warden/map/holo/" (name hm))
+                            (views/view-studio-frame (assoc st0 :active-tab :map :map-subtab :holo :holo-mode hm) desktop-layout)
+                            8)))
     (testing "Warden Room INVITE QR modal"
       (assert-valid-tree! "warden/room/invite"
                           (views/view-studio-frame (assoc st0 :active-tab :room :show-invite-modal? true) desktop-layout)
